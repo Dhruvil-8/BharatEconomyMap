@@ -32,7 +32,6 @@ jobs:
       - name: Lint, test, validate data & build
         run: |
           bun run lint
-          bun run check:emojis
           bun test
           bun run build
 

@@ -17,7 +17,6 @@ Checks and production build:
 
 ```bash
 bun run lint
-bun run check:emojis
 bun test
 bun run build
 ```

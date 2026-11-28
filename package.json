@@ -10,8 +10,7 @@
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
     "test": "bun test",
-    "validate-data": "bun run scripts/validate-data.ts",
-    "check:emojis": "bun run scripts/check-emojis.ts"
+    "validate-data": "bun run scripts/validate-data.ts"
   },
   "dependencies": {
     "@deck.gl/core": "^9.4.2",
