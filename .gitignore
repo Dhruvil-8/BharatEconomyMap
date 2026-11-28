@@ -1,0 +1,22 @@
+# Dependencies & build output
+node_modules/
+dist/
+*.tsbuildinfo
+coverage/
+
+# Local planning & raw source PDFs (excluded from open-source repo)
+PROJECT_PLAN.md
+UPGRADE_PLAN.md
+pdf/
+
+# Hosting & environment
+.vercel/
+.env
+.env.*
+
+# Logs & OS / editor files
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
