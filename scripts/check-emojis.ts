@@ -1,7 +1,7 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { extname, join } from "node:path";
 
-const ROOTS = ["src", "scripts", "index.html", "PROJECT_PLAN.md"];
+const ROOTS = ["src", "scripts", "index.html", "README.md"];
 const ALLOWED_EXTENSIONS = new Set([".ts", ".tsx", ".css", ".html", ".md", ".json"]);
 const EMOJI_REGEX = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
 
@@ -21,6 +21,7 @@ function scanFile(filePath: string) {
 }
 
 function walk(target: string) {
+  if (!existsSync(target)) return;
   const stats = statSync(target);
   if (stats.isFile()) {
     scanFile(target);
