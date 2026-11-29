@@ -1,11 +1,14 @@
 import { STATE_PROFILES } from "@/data/states";
-import { beltById, briefById, corridorById, nodeById } from "@/lib/graphIndex";
+import { beltById, briefById, corridorById, nodeById, tourismById } from "@/lib/graphIndex";
 import type {
+  BasemapMode,
+  EduSubFilter,
   FlowDisplayMode,
   LensPreset,
   Perspective,
   SectorGroup,
   StateShadingMode,
+  TourismSubFilter,
 } from "@/lib/schemas";
 import { type ThemeMode, useAtlasStore } from "@/lib/store";
 
@@ -14,6 +17,8 @@ const VALID_LENSES = new Set<LensPreset>([
   "resources",
   "industry_freight",
   "education_talent",
+  "skills",
+  "tourism",
   "tourism_skills",
   "infra_evolution",
 ]);
@@ -28,6 +33,10 @@ const VALID_SHADING = new Set<StateShadingMode>([
   "iti_density",
   "sfurti_clusters",
   "tourism_visits",
+  "re_capacity_gw",
+  "water_stress",
+  "cold_deficit",
+  "connectivity_2030",
 ]);
 
 const VALID_FLOW_MODES = new Set<FlowDisplayMode>(["off", "static", "pulse"]);
@@ -41,6 +50,26 @@ const VALID_SECTORS = new Set<SectorGroup>([
   "it_gcc",
   "textiles",
   "agri_plantations",
+]);
+
+const VALID_BASEMAPS = new Set<BasemapMode>(["editorial", "terrain", "satellite"]);
+const VALID_EDU_FILTERS = new Set<EduSubFilter>([
+  "all",
+  "iit",
+  "iim",
+  "university_nit",
+  "iti_nsti",
+]);
+const VALID_TOURISM_FILTERS = new Set<TourismSubFilter>([
+  "all",
+  "cultural_royal",
+  "ayurveda_wellness",
+  "unesco_heritage",
+  "treks_nature",
+  "jyotirlinga",
+  "char_dham",
+  "scriptural_pilgrimage",
+  "shakti_peetha",
 ]);
 
 export function hydrateStateFromUrl() {
@@ -63,9 +92,32 @@ export function hydrateStateFromUrl() {
     store.openBrief(briefId);
   }
 
+  const basemap = params.get("basemap") as BasemapMode | null;
+  if (basemap && VALID_BASEMAPS.has(basemap)) {
+    store.setBasemapMode(basemap);
+  }
+
   const lens = params.get("lens") as LensPreset | null;
   if (lens && VALID_LENSES.has(lens)) {
     store.setLens(lens);
+  }
+
+  const edu = params.get("edu") as EduSubFilter | null;
+  if (edu && VALID_EDU_FILTERS.has(edu)) {
+    store.setEduSubFilter(edu);
+  }
+
+  const tour = params.get("tour") as TourismSubFilter | null;
+  if (tour && VALID_TOURISM_FILTERS.has(tour)) {
+    store.setTourismSubFilter(tour);
+  }
+
+  if (params.get("tiers") === "all") {
+    store.setShowAllTiers(true);
+  }
+
+  if (params.get("3d") === "1") {
+    store.setSpatial3DOpen(true);
   }
 
   const sector = params.get("sector") as SectorGroup | null;
@@ -110,6 +162,10 @@ export function hydrateStateFromUrl() {
       store.setSelected({ kind: "corridor", id });
     } else if (kind === "belt" && id && beltById.has(id)) {
       store.setSelected({ kind: "belt", id });
+    } else if (kind === "tourism" && id && tourismById.has(id)) {
+      store.setSelected({ kind: "tourism", id });
+      const site = tourismById.get(id);
+      if (site) store.flyTo({ lng: site.lng, lat: site.lat, zoom: 6.4, pitch: 24 });
     } else if (kind === "state" && id) {
       store.setSelected({ kind: "state", id, name: STATE_PROFILES[id]?.name ?? id });
     }
@@ -128,7 +184,12 @@ export function syncUrlFromState() {
   const params = new URLSearchParams();
   params.set("view", s.perspective);
   if (s.lens !== "all") params.set("lens", s.lens);
+  if (s.basemapMode !== "editorial") params.set("basemap", s.basemapMode);
   if (s.sectorFilter !== "all") params.set("sector", s.sectorFilter);
+  if (s.eduSubFilter !== "all") params.set("edu", s.eduSubFilter);
+  if (s.tourismSubFilter !== "all") params.set("tour", s.tourismSubFilter);
+  if (s.showAllTiers) params.set("tiers", "all");
+  if (s.spatial3DOpen) params.set("3d", "1");
   if (s.stateShading !== "standard") params.set("shading", s.stateShading);
   if (s.flowMode !== "static") params.set("flows", s.flowMode);
   if (s.theme !== "light") params.set("theme", s.theme);

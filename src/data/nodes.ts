@@ -1,6 +1,7 @@
+import { EXPANDED_ECONOMIC_NODES } from "@/data/expandedNodes";
 import type { EconomicNode } from "@/lib/schemas";
 
-export const ECONOMIC_NODES: EconomicNode[] = [
+const BASE_ECONOMIC_NODES: EconomicNode[] = [
   // ========================
   // RESOURCES & AGRICULTURE
   // ========================
@@ -2729,3 +2730,5 @@ export const ECONOMIC_NODES: EconomicNode[] = [
     },
   },
 ];
+
+export const ECONOMIC_NODES: EconomicNode[] = [...BASE_ECONOMIC_NODES, ...EXPANDED_ECONOMIC_NODES];

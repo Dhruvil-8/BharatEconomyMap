@@ -21,18 +21,25 @@ import { ECONOMIC_FLOWS } from "@/data/flows";
 import { ECONOMIC_NODES } from "@/data/nodes";
 import { RESOURCE_BELTS } from "@/data/resourceBelts";
 import { MAJOR_RIVERS, type RiverLine } from "@/data/rivers";
+import { stateMacroByCode } from "@/data/stateMacroMetrics";
 import { STATE_PROFILES } from "@/data/states";
+import { TOURISM_SITES } from "@/data/tourism";
 import type { LoadedBoundaries } from "@/lib/boundaryConfig";
 import { getConnectedHighlights, nodeById, type SelectedEntity } from "@/lib/graphIndex";
 import type {
+  BasemapMode,
   EconomicFlow,
   EconomicNode,
+  EduSubFilter,
   FlowDisplayMode,
   InfraCorridor,
   LayerState,
+  LensPreset,
   ResourceBelt,
   SectorGroup,
   StateShadingMode,
+  TourismSite,
+  TourismSubFilter,
 } from "@/lib/schemas";
 import type { ThemeMode } from "@/lib/store";
 
@@ -44,8 +51,12 @@ export interface StateLabelItem {
 
 export interface LayerBuildContext {
   theme: ThemeMode;
+  basemapMode?: BasemapMode;
+  lens?: LensPreset;
   layers: LayerState;
   sectorFilter: SectorGroup;
+  eduSubFilter?: EduSubFilter;
+  tourismSubFilter?: TourismSubFilter;
   stateShading: StateShadingMode;
   flowMode: FlowDisplayMode;
   viewportZoom: number;
@@ -53,6 +64,7 @@ export interface LayerBuildContext {
   timelineYear: number;
   showCatalystHalos: boolean;
   showModeledFlows: boolean;
+  showAllTiers?: boolean;
   selected: SelectedEntity | null;
   hovered: SelectedEntity | null;
   schematicHoveredNodeId: string | null;
@@ -422,6 +434,39 @@ function getStateBaseColor(
     return isDark ? [48, 38, 34, 255] : [250, 228, 205, 255];
   }
 
+  const macro = stateMacroByCode.get(code);
+  if (stateShading === "re_capacity_gw" && macro) {
+    const gw = macro.re_capacity_gw;
+    if (gw >= 25) return isDark ? [22, 92, 66, 255] : [104, 184, 142, 255];
+    if (gw >= 12) return isDark ? [28, 74, 58, 255] : [152, 208, 176, 255];
+    if (gw >= 4) return isDark ? [32, 56, 48, 255] : [196, 228, 208, 255];
+    return isDark ? [26, 40, 38, 255] : [228, 240, 232, 255];
+  }
+
+  if (stateShading === "water_stress" && macro) {
+    const ws = macro.water_stress_index;
+    if (ws >= 75) return isDark ? [116, 40, 40, 255] : [224, 134, 124, 255];
+    if (ws >= 55) return isDark ? [92, 52, 36, 255] : [238, 176, 146, 255];
+    if (ws >= 35) return isDark ? [66, 54, 40, 255] : [246, 212, 184, 255];
+    return isDark ? [34, 52, 46, 255] : [224, 236, 226, 255];
+  }
+
+  if (stateShading === "cold_deficit" && macro) {
+    const def = macro.cold_storage_deficit_pct;
+    if (def >= 75) return isDark ? [104, 48, 38, 255] : [228, 152, 132, 255];
+    if (def >= 55) return isDark ? [82, 52, 38, 255] : [240, 188, 162, 255];
+    if (def >= 35) return isDark ? [58, 48, 40, 255] : [246, 216, 194, 255];
+    return isDark ? [34, 50, 44, 255] : [228, 238, 228, 255];
+  }
+
+  if (stateShading === "connectivity_2030" && macro) {
+    const c = macro.connectivity_2030;
+    if (c >= 85) return isDark ? [32, 66, 108, 255] : [136, 174, 224, 255];
+    if (c >= 72) return isDark ? [30, 56, 88, 255] : [174, 200, 236, 255];
+    if (c >= 58) return isDark ? [28, 46, 70, 255] : [206, 222, 242, 255];
+    return isDark ? [26, 38, 54, 255] : [230, 236, 244, 255];
+  }
+
   if (stateShading === "value_engine" && profile) {
     switch (profile.valueEngine) {
       case "finance_services_industry":
@@ -442,6 +487,59 @@ function getStateBaseColor(
   }
 
   return isDark ? [27, 32, 38, 255] : [255, 243, 232, 255];
+}
+
+export function matchesTourismFilters(
+  site: TourismSite,
+  layers: LayerState,
+  subFilter: TourismSubFilter,
+): boolean {
+  const cats = [site.category, ...(site.alsoInCategories ?? [])];
+  if (subFilter !== "all") {
+    if (subFilter === "treks_nature") {
+      return cats.includes("trekking_trail") || cats.includes("wildlife_nature");
+    }
+    return cats.includes(subFilter);
+  }
+  return cats.some((c) => {
+    switch (c) {
+      case "cultural_royal":
+        return layers.tourismCulturalRoyal;
+      case "ayurveda_wellness":
+        return layers.tourismAyurvedaWellness;
+      case "unesco_heritage":
+        return layers.tourismUnesco;
+      case "trekking_trail":
+      case "wildlife_nature":
+        return layers.tourismTreksNature;
+      case "jyotirlinga":
+        return layers.tourismJyotirlingas;
+      case "char_dham":
+        return layers.tourismCharDham;
+      case "scriptural_pilgrimage":
+        return layers.tourismScriptural;
+      case "shakti_peetha":
+        return layers.tourismShaktiPeethas;
+      default:
+        return true;
+    }
+  });
+}
+
+export function matchesEduSubFilter(n: EconomicNode, filter: EduSubFilter): boolean {
+  if (filter === "all") return true;
+  if (n.eduKind) return n.eduKind === filter;
+  if (filter === "iit") return /\bIIT\b/.test(n.name);
+  if (filter === "iim") return /\bIIM\b/.test(n.name);
+  if (filter === "iti_nsti") return n.category === "skilling_hub";
+  if (filter === "university_nit") {
+    return (
+      (n.category === "premier_institute" || n.category === "university_cluster") &&
+      !/\bIIT\b/.test(n.name) &&
+      !/\bIIM\b/.test(n.name)
+    );
+  }
+  return true;
 }
 
 export function buildAtlasLayers(ctx: LayerBuildContext): Layer[] {
@@ -524,19 +622,24 @@ export function buildAtlasLayers(ctx: LayerBuildContext): Layer[] {
   );
 
   // 0B. Regional Neighbors & Clickable India State Base Polygons
+  const isRasterBasemap = Boolean(ctx.basemapMode && ctx.basemapMode !== "editorial");
   if (ctx.boundaries) {
+    if (!isRasterBasemap) {
+      deckLayers.push(
+        new GeoJsonLayer({
+          id: "backdrop-countries-deck",
+          data: ctx.boundaries.regionalBackdrop,
+          pickable: false,
+          stroked: true,
+          filled: true,
+          lineWidthUnits: "pixels",
+          getFillColor: isDark ? [20, 24, 29, 255] : [241, 223, 206, 255],
+          getLineColor: isDark ? [42, 50, 60, 180] : [208, 188, 170, 200],
+          getLineWidth: 0.75,
+        }),
+      );
+    }
     deckLayers.push(
-      new GeoJsonLayer({
-        id: "backdrop-countries-deck",
-        data: ctx.boundaries.regionalBackdrop,
-        pickable: false,
-        stroked: true,
-        filled: true,
-        lineWidthUnits: "pixels",
-        getFillColor: isDark ? [20, 24, 29, 255] : [241, 223, 206, 255],
-        getLineColor: isDark ? [42, 50, 60, 180] : [208, 188, 170, 200],
-        getLineWidth: 0.75,
-      }),
       new GeoJsonLayer({
         id: "india-land-deck",
         data: ctx.boundaries.indiaStates,
@@ -545,15 +648,18 @@ export function buildAtlasLayers(ctx: LayerBuildContext): Layer[] {
         filled: true,
         getFillColor: (feat: Feature) => {
           const code = String(feat.properties?.code ?? "");
-          return getStateBaseColor(
-            code,
-            ctx.stateShading,
-            isDark,
-            Boolean(selectedStateCode && code === selectedStateCode),
-          );
+          const isSel = Boolean(selectedStateCode && code === selectedStateCode);
+          if (isRasterBasemap) {
+            if (ctx.stateShading === "standard") {
+              return isSel ? [255, 255, 255, 45] : [0, 0, 0, 0];
+            }
+            const c = getStateBaseColor(code, ctx.stateShading, isDark, isSel);
+            return [c[0], c[1], c[2], isSel ? 150 : 105];
+          }
+          return getStateBaseColor(code, ctx.stateShading, isDark, isSel);
         },
         updateTriggers: {
-          getFillColor: [isDark, selectedStateCode, ctx.stateShading],
+          getFillColor: [isDark, selectedStateCode, ctx.stateShading, ctx.basemapMode],
         },
         onHover: (info) => {
           const feat = info.object as Feature | undefined;
@@ -825,6 +931,10 @@ export function buildAtlasLayers(ctx: LayerBuildContext): Layer[] {
   const visibleFlows: FlowCurveItem[] = ECONOMIC_FLOWS.filter((f) => {
     if (!isFlowLayerEnabled(f, ctx.layers)) return false;
     if (!ctx.showModeledFlows && f.provenance.confidence === "modeled") return false;
+    const focused = isFlowFocused(f.id);
+    if (!focused && !ctx.showAllTiers && ctx.viewportZoom < 5.3 && f.weight < 65) {
+      return false;
+    }
     return true;
   }).map((f) => {
     const src = nodeById.get(f.sourceId);
@@ -901,16 +1011,29 @@ export function buildAtlasLayers(ctx: LayerBuildContext): Layer[] {
   }
 
   // 5. Semantic-zoom gated Economic Nodes
-  const maxZoomTier = ctx.viewportZoom < 5.15 ? 1 : ctx.viewportZoom < 7.2 ? 2 : 3;
+  const eduFilter = ctx.eduSubFilter ?? "all";
+  const maxZoomTier = ctx.showAllTiers
+    ? 3
+    : ctx.viewportZoom < 5.15
+      ? 1
+      : ctx.viewportZoom < 7.2
+        ? 2
+        : 3;
   const visibleNodes = ECONOMIC_NODES.filter((n) => {
     if (n.status !== "operational" && ctx.timelineEnabled && n.commissionedYear !== null) {
       if (n.commissionedYear > ctx.timelineYear) return false;
+    }
+    if (n.pillar === "education" && eduFilter !== "all" && !matchesEduSubFilter(n, eduFilter)) {
+      return false;
     }
     const enabled =
       isNodeLayerEnabled(n, ctx.layers) ||
       (ctx.timelineEnabled && n.status !== "operational") ||
       (ctx.sectorFilter !== "all" && matchesSectorGroup(n, ctx.sectorFilter));
     if (!enabled) return false;
+    if (n.pillar === "education" && eduFilter !== "all" && matchesEduSubFilter(n, eduFilter)) {
+      return true;
+    }
     return n.zoomTier <= maxZoomTier || isNodeFocused(n.id);
   });
 
@@ -1042,6 +1165,100 @@ export function buildAtlasLayers(ctx: LayerBuildContext): Layer[] {
       },
     }),
   );
+
+  // 7. Cultural, Heritage & Pilgrimage Tourism Points (when tourismCircuits is enabled)
+  if (ctx.layers.tourismCircuits) {
+    const tourismSub = ctx.tourismSubFilter ?? "all";
+    const isDedicatedTourismView =
+      ctx.lens === "tourism" ||
+      tourismSub !== "all" ||
+      Boolean(ctx.showAllTiers) ||
+      ctx.viewportZoom >= 5.3;
+    const visibleTourism = isDedicatedTourismView
+      ? TOURISM_SITES.filter((site) => matchesTourismFilters(site, ctx.layers, tourismSub))
+      : [];
+    if (visibleTourism.length > 0) {
+      deckLayers.push(
+        new ScatterplotLayer<TourismSite>({
+          id: "tourism-sites-points",
+          data: visibleTourism,
+          pickable: true,
+          stroked: true,
+          filled: true,
+          radiusUnits: "pixels",
+          getPosition: (d) => [d.lng, d.lat],
+          getRadius: (d) =>
+            ctx.selected?.kind === "tourism" && ctx.selected.id === d.id
+              ? 8.5
+              : ctx.viewportZoom >= 6
+                ? 5.5
+                : 4.5,
+          getFillColor: (d) => {
+            if (ctx.selected?.kind === "tourism" && ctx.selected.id === d.id) {
+              return [217, 119, 6, 255];
+            }
+            if (
+              d.category === "shakti_peetha" ||
+              d.category === "jyotirlinga" ||
+              d.category === "char_dham" ||
+              d.category === "scriptural_pilgrimage"
+            ) {
+              return [194, 89, 43, 220];
+            }
+            if (d.category === "unesco_heritage" || d.category === "cultural_royal") {
+              return [180, 130, 32, 220];
+            }
+            return [46, 125, 91, 215];
+          },
+          getLineColor: isDark ? [20, 24, 29, 230] : [255, 250, 244, 235],
+          lineWidthMinPixels: 1.2,
+          updateTriggers: {
+            getRadius: [ctx.selected?.kind, ctx.selected?.id, ctx.viewportZoom],
+            getFillColor: [ctx.selected?.kind, ctx.selected?.id],
+          },
+          onHover: (info) => {
+            const obj = info.object as TourismSite | undefined;
+            ctx.onHover(obj ? { kind: "tourism", id: obj.id } : null, {
+              x: info.x,
+              y: info.y,
+              label: obj ? `${obj.name} · ${obj.circuitTag}` : undefined,
+            });
+          },
+          onClick: (info) => {
+            const obj = info.object as TourismSite | undefined;
+            if (obj) ctx.onSelect({ kind: "tourism", id: obj.id });
+          },
+        }),
+      );
+
+      if (ctx.viewportZoom >= 5.8 || tourismSub !== "all") {
+        deckLayers.push(
+          new TextLayer<TourismSite, CollisionFilterExtensionProps<TourismSite>>({
+            id: "tourism-sites-labels",
+            data: visibleTourism,
+            pickable: false,
+            fontFamily: "Inter, -apple-system, BlinkMacSystemFont, sans-serif",
+            fontWeight: 500,
+            sizeUnits: "pixels",
+            getPosition: (d) => [d.lng, d.lat],
+            getText: (d) => d.name,
+            getSize: 10,
+            getPixelOffset: [0, 11],
+            getTextAnchor: "middle",
+            getAlignmentBaseline: "top",
+            getColor: isDark ? [245, 224, 188, 220] : [98, 60, 24, 225],
+            outlineWidth: 2.5,
+            outlineColor: isDark ? [27, 32, 38, 235] : [255, 243, 232, 235],
+            extensions: [new CollisionFilterExtension()],
+            collisionEnabled: true,
+            collisionGroup: "tourism-labels",
+            getCollisionPriority: (d) =>
+              ctx.selected?.kind === "tourism" && ctx.selected.id === d.id ? 500 : 10,
+          }),
+        );
+      }
+    }
+  }
 
   return deckLayers;
 }

@@ -5,7 +5,9 @@ import { ECONOMIC_FLOWS } from "@/data/flows";
 import { ECONOMIC_NODES } from "@/data/nodes";
 import { FLOW_OBSERVATIONS, METRIC_OBSERVATIONS } from "@/data/observations";
 import { RESOURCE_BELTS } from "@/data/resourceBelts";
+import { stateMacroByCode } from "@/data/stateMacroMetrics";
 import { getStateProfile, STATE_PROFILES } from "@/data/states";
+import { TOURISM_SITES } from "@/data/tourism";
 import type {
   CorridorBrief,
   EconomicFlow,
@@ -15,10 +17,13 @@ import type {
   InfraCorridor,
   MetricObservation,
   ResourceBelt,
+  StateMacroProfile,
   StateProfile,
+  TourismSite,
 } from "@/lib/schemas";
 
 export const nodeById = new Map<string, EconomicNode>(ECONOMIC_NODES.map((n) => [n.id, n]));
+export const tourismById = new Map<string, TourismSite>(TOURISM_SITES.map((t) => [t.id, t]));
 export const flowById = new Map<string, EconomicFlow>(ECONOMIC_FLOWS.map((f) => [f.id, f]));
 export const corridorById = new Map<string, InfraCorridor>(INFRA_CORRIDORS.map((c) => [c.id, c]));
 export const beltById = new Map<string, ResourceBelt>(RESOURCE_BELTS.map((b) => [b.id, b]));
@@ -168,10 +173,12 @@ export type SelectedEntity =
   | { kind: "node"; id: string }
   | { kind: "corridor"; id: string }
   | { kind: "belt"; id: string }
+  | { kind: "tourism"; id: string }
   | { kind: "state"; id: string; name?: string };
 
 export interface StateInsights {
   profile: StateProfile;
+  macroProfile?: StateMacroProfile;
   nodes: EconomicNode[];
   corridors: InfraCorridor[];
   belts: ResourceBelt[];
@@ -180,6 +187,7 @@ export interface StateInsights {
 
 export function getStateInsights(stateCode: string, fallbackName = stateCode): StateInsights {
   const profile = getStateProfile(stateCode, fallbackName);
+  const macroProfile = stateMacroByCode.get(stateCode);
   const nodes = nodesByStateCode.get(stateCode) ?? [];
   const nodeIdSet = new Set(nodes.map((n) => n.id));
 
@@ -202,6 +210,7 @@ export function getStateInsights(stateCode: string, fallbackName = stateCode): S
 
   return {
     profile,
+    macroProfile,
     nodes,
     corridors: [...corrSet.values()],
     belts,
@@ -352,6 +361,16 @@ export const SEARCH_INDEX: SearchCandidate[] = [
       lat: avgLat,
     };
   }),
+  ...TOURISM_SITES.map((t) => ({
+    kind: "tourism" as const,
+    id: t.id,
+    title: t.name,
+    subtitle: `${t.circuitTag} · ${t.stateName}`,
+    keywords:
+      `${t.name} ${t.circuitTag} ${t.category.replace(/_/g, " ")} ${t.stateName} ${t.districtOrRegion} ${t.scriptureRef ?? ""}`.toLowerCase(),
+    lng: t.lng,
+    lat: t.lat,
+  })),
 ];
 
 /** Compute a deterministic headline insight directly from the curated graph. */

@@ -16,6 +16,7 @@ import {
 } from "@/components/briefs/EvidenceInspector";
 import { ConfidenceBadge, SourcesFooter } from "@/components/dossier/SourcesFooter";
 import { ValueFlowSchematic } from "@/components/dossier/ValueFlowSchematic";
+import { ECONOMIC_NODES } from "@/data/nodes";
 import { METRIC_OBSERVATIONS } from "@/data/observations";
 import {
   beltById,
@@ -29,6 +30,7 @@ import {
   incomingFlowsByNode,
   nodeById,
   outgoingFlowsByNode,
+  tourismById,
 } from "@/lib/graphIndex";
 import type { EconomicNode } from "@/lib/schemas";
 import { useAtlasStore } from "@/lib/store";
@@ -39,6 +41,24 @@ const PILLAR_LABEL: Record<EconomicNode["pillar"], string> = {
   education: "Top Education & Talent",
   city_gateway: "City Cluster / Gateway",
 };
+
+function haversineKm(aLat: number, aLng: number, bLat: number, bLng: number): number {
+  const R = 6371;
+  const dLat = ((bLat - aLat) * Math.PI) / 180;
+  const dLng = ((bLng - aLng) * Math.PI) / 180;
+  const x =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos((aLat * Math.PI) / 180) * Math.cos((bLat * Math.PI) / 180) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
+}
+
+function getNearbyHubs(lat: number, lng: number, excludeId?: string, maxKm = 250) {
+  return ECONOMIC_NODES.filter((n) => n.id !== excludeId)
+    .map((n) => ({ node: n, km: Math.round(haversineKm(lat, lng, n.lat, n.lng)) }))
+    .filter((item) => item.km <= maxKm)
+    .sort((a, b) => a.km - b.km)
+    .slice(0, 5);
+}
 
 export function DossierDrawer() {
   const selected = useAtlasStore((s) => s.selected);
@@ -62,6 +82,7 @@ export function DossierDrawer() {
   const node = selected.kind === "node" ? nodeById.get(selected.id) : null;
   const corridor = selected.kind === "corridor" ? corridorById.get(selected.id) : null;
   const belt = selected.kind === "belt" ? beltById.get(selected.id) : null;
+  const tourism = selected.kind === "tourism" ? tourismById.get(selected.id) : null;
   const stateInsights =
     selected.kind === "state" ? getStateInsights(selected.id, selected.name ?? selected.id) : null;
   const linkedBrief =
@@ -144,10 +165,21 @@ export function DossierDrawer() {
                   <span className="font-mono-tabular">{stateInsights.profile.code}</span>
                 </>
               )}
+              {tourism && (
+                <>
+                  <span>{tourism.circuitTag}</span>
+                  <span>/</span>
+                  <span>{tourism.stateName}</span>
+                </>
+              )}
             </div>
 
             <h2 className="font-serif-editorial text-lg leading-tight font-semibold text-[var(--text-primary)]">
-              {node?.name ?? corridor?.name ?? belt?.name ?? stateInsights?.profile.name}
+              {node?.name ??
+                corridor?.name ??
+                belt?.name ??
+                tourism?.name ??
+                stateInsights?.profile.name}
             </h2>
 
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
@@ -362,6 +394,69 @@ export function DossierDrawer() {
                     </div>
                   )}
 
+                  {stateInsights.macroProfile && (
+                    <div className="rounded-lg border border-[var(--border-panel)] bg-[var(--bg-subtle)] p-2.5">
+                      <div className="mb-1.5 flex items-center justify-between text-[10px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
+                        <span>36-State Macro Snapshot</span>
+                        <span className="font-mono-tabular">
+                          {stateInsights.macroProfile.region}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-1.5 text-[11px]">
+                        <div className="rounded bg-[var(--bg-panel-solid)] px-2 py-1">
+                          <div className="text-[9px] text-[var(--text-muted)]">GSDP (FY24)</div>
+                          <div className="font-mono-tabular font-semibold text-[var(--text-primary)]">
+                            Rs {stateInsights.macroProfile.gsdp_lakh_cr.toFixed(2)}L Cr
+                          </div>
+                        </div>
+                        <div className="rounded bg-[var(--bg-panel-solid)] px-2 py-1">
+                          <div className="text-[9px] text-[var(--text-muted)]">Per Capita NSDP</div>
+                          <div className="font-mono-tabular font-semibold text-[var(--text-primary)]">
+                            Rs{" "}
+                            {stateInsights.macroProfile.per_capita_income_inr.toLocaleString(
+                              "en-IN",
+                            )}
+                          </div>
+                        </div>
+                        <div className="rounded bg-[var(--bg-panel-solid)] px-2 py-1">
+                          <div className="text-[9px] text-[var(--text-muted)]">Merch Exports</div>
+                          <div className="font-mono-tabular font-semibold text-[var(--text-primary)]">
+                            ${stateInsights.macroProfile.exports_usd_bn.toFixed(1)}B
+                          </div>
+                        </div>
+                        <div className="rounded bg-[var(--bg-panel-solid)] px-2 py-1">
+                          <div className="text-[9px] text-[var(--text-muted)]">RE + Hydro Cap</div>
+                          <div className="font-mono-tabular font-semibold text-[var(--text-primary)]">
+                            {stateInsights.macroProfile.re_capacity_gw.toFixed(1)} GW
+                          </div>
+                        </div>
+                        <div className="rounded bg-[var(--bg-panel-solid)] px-2 py-1">
+                          <div className="text-[9px] text-[var(--text-muted)]">MSMEs (Udyam)</div>
+                          <div className="font-mono-tabular font-semibold text-[var(--text-primary)]">
+                            {stateInsights.macroProfile.msme_udyam_lakh.toFixed(1)} Lakh
+                          </div>
+                        </div>
+                        <div className="rounded bg-[var(--bg-panel-solid)] px-2 py-1">
+                          <div className="text-[9px] text-[var(--text-muted)]">
+                            2030 Connectivity
+                          </div>
+                          <div className="font-mono-tabular font-semibold text-[var(--text-primary)]">
+                            {stateInsights.macroProfile.connectivity_2024} →{" "}
+                            {stateInsights.macroProfile.connectivity_2030}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="mt-1.5 text-[10px] text-[var(--text-secondary)]">
+                        <span className="font-semibold text-[var(--text-primary)]">
+                          Sectoral GVA:{" "}
+                        </span>
+                        Agri {stateInsights.macroProfile.agri_gva_pct}% · Industry{" "}
+                        {stateInsights.macroProfile.industry_gva_pct}% · Services{" "}
+                        {stateInsights.macroProfile.services_gva_pct}%
+                      </div>
+                    </div>
+                  )}
+
                   <div>
                     <h3 className="mb-1.5 flex items-center gap-1.5 text-[10px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
                       <Building2 className="h-3 w-3" />
@@ -558,6 +653,136 @@ export function DossierDrawer() {
                   <SourcesFooter provenance={belt.provenance} />
                 </div>
               )}
+
+              {tourism && (
+                <div className="space-y-4">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded-full border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2.5 py-0.5 text-[10px] font-semibold text-[var(--text-primary)] uppercase">
+                      {tourism.category.replace(/_/g, " ")}
+                    </span>
+                    <span className="font-mono-tabular text-[11px] text-[var(--text-muted)]">
+                      {tourism.districtOrRegion}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 rounded-lg border border-[var(--border-panel)] bg-[var(--bg-subtle)] p-2.5 text-[11px]">
+                    <div>
+                      <div className="text-[9px] text-[var(--text-muted)]">Best Season</div>
+                      <div className="font-medium text-[var(--text-primary)]">
+                        {tourism.bestSeason}
+                      </div>
+                    </div>
+                    {tourism.annualFootfall && (
+                      <div>
+                        <div className="text-[9px] text-[var(--text-muted)]">Annual Footfall</div>
+                        <div className="font-mono-tabular font-medium text-[var(--text-primary)]">
+                          {tourism.annualFootfall}
+                        </div>
+                      </div>
+                    )}
+                    {tourism.deityForms && (
+                      <div className="col-span-2">
+                        <div className="text-[9px] text-[var(--text-muted)]">Sacred Tradition</div>
+                        <div className="font-medium text-[var(--text-primary)]">
+                          {tourism.deityForms}
+                          {tourism.sacredPart ? ` · ${tourism.sacredPart}` : ""}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {tourism.stotramVerse && (
+                    <div className="rounded-lg border border-amber-500/25 bg-amber-500/5 p-2.5 text-[11px] italic text-[var(--text-secondary)]">
+                      {tourism.stotramVerse}
+                    </div>
+                  )}
+
+                  <div>
+                    <h3 className="mb-1 text-[10px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
+                      Summary
+                    </h3>
+                    <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+                      {tourism.summary}
+                    </p>
+                  </div>
+
+                  <div>
+                    <h3 className="mb-1 text-[10px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
+                      Cultural &amp; Spatial Context
+                    </h3>
+                    <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+                      {tourism.story}
+                    </p>
+                  </div>
+
+                  <div className="rounded-lg border border-[var(--border-panel)] bg-[var(--bg-subtle)] p-2.5 text-[11px] space-y-1">
+                    <div className="text-[10px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
+                      How to Reach
+                    </div>
+                    <div>
+                      <span className="text-[var(--text-muted)]">Airport: </span>
+                      <span className="text-[var(--text-primary)]">
+                        {tourism.howToReach.nearestAirport}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-[var(--text-muted)]">Rail: </span>
+                      <span className="text-[var(--text-primary)]">
+                        {tourism.howToReach.nearestRail}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-[var(--text-muted)]">Last Mile: </span>
+                      <span className="text-[var(--text-primary)]">
+                        {tourism.howToReach.roadLastMile}
+                      </span>
+                    </div>
+                  </div>
+
+                  {tourism.officialLinks.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {tourism.officialLinks.map((lnk) => (
+                        <a
+                          key={lnk.url}
+                          href={lnk.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="rounded border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2 py-1 text-[11px] font-medium text-[var(--pillar-city)] hover:bg-[var(--bg-hover)]"
+                        >
+                          {lnk.label} ↗
+                        </a>
+                      ))}
+                    </div>
+                  )}
+
+                  {(() => {
+                    const nearby = getNearbyHubs(tourism.lat, tourism.lng, undefined, 280);
+                    if (nearby.length === 0) return null;
+                    return (
+                      <div>
+                        <h3 className="mb-1.5 text-[10px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
+                          Nearby Gateways &amp; Economic Hubs
+                        </h3>
+                        <div className="flex flex-wrap gap-1.5">
+                          {nearby.map(({ node: near, km }) => (
+                            <button
+                              key={near.id}
+                              type="button"
+                              onClick={() => jumpToNode(near)}
+                              className="inline-flex items-center gap-1 rounded border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2 py-1 text-[11px] text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
+                            >
+                              <span>{near.name.split("(")[0]?.trim()}</span>
+                              <span className="font-mono-tabular text-[10px] text-[var(--text-muted)]">
+                                {km} km
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })()}
+                </div>
+              )}
             </>
           )}
         </div>
@@ -700,6 +925,33 @@ function NodeDossierBody({
         </h3>
         <ValueFlowSchematic centerNode={node} incoming={incoming} outgoing={outgoing} />
       </div>
+
+      {(() => {
+        const nearby = getNearbyHubs(node.lat, node.lng, node.id, 180);
+        if (nearby.length === 0) return null;
+        return (
+          <div>
+            <h3 className="mb-1.5 text-[10px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
+              Nearby Ecosystem (≤ 180 km)
+            </h3>
+            <div className="flex flex-wrap gap-1.5">
+              {nearby.map(({ node: near, km }) => (
+                <button
+                  key={near.id}
+                  type="button"
+                  onClick={() => onJumpNode(near)}
+                  className="inline-flex items-center gap-1 rounded border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2 py-1 text-[11px] text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
+                >
+                  <span>{near.name.split("(")[0]?.trim()}</span>
+                  <span className="font-mono-tabular text-[10px] text-[var(--text-muted)]">
+                    {km} km
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        );
+      })()}
 
       {(incoming.length > 0 || outgoing.length > 0) && (
         <div className="space-y-2">

@@ -1,5 +1,6 @@
 import {
   BookOpen,
+  Box,
   Check,
   FileText,
   GitCompare,
@@ -8,6 +9,7 @@ import {
   RotateCcw,
   Share2,
   Sun,
+  Table2,
 } from "lucide-react";
 import { useState } from "react";
 import { CommandSearch } from "@/components/hud/CommandSearch";
@@ -18,11 +20,14 @@ export function TopCommandPill() {
   const perspective = useAtlasStore((s) => s.perspective);
   const theme = useAtlasStore((s) => s.theme);
   const compareNodeIds = useAtlasStore((s) => s.compareNodeIds);
+  const spatial3DOpen = useAtlasStore((s) => s.spatial3DOpen);
 
   const setPerspective = useAtlasStore((s) => s.setPerspective);
   const setCompareMatrixOpen = useAtlasStore((s) => s.setCompareMatrixOpen);
   const toggleTheme = useAtlasStore((s) => s.toggleTheme);
   const setShowMethodology = useAtlasStore((s) => s.setShowMethodology);
+  const setAnalyticsOpen = useAtlasStore((s) => s.setAnalyticsOpen);
+  const setSpatial3DOpen = useAtlasStore((s) => s.setSpatial3DOpen);
   const resetView = useAtlasStore((s) => s.resetView);
   const resetToDefault = useAtlasStore((s) => s.resetToDefault);
 
@@ -145,6 +150,31 @@ export function TopCommandPill() {
             ) : (
               <Share2 className="h-3.5 w-3.5" />
             )}
+          </button>
+          <button
+            type="button"
+            onClick={() => setAnalyticsOpen(true)}
+            className="rounded-full p-1.5 text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+            aria-label="Open national analytics and CSV table"
+            title="National Analytics & CSV Table"
+          >
+            <Table2 className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setPerspective("atlas");
+              setSpatial3DOpen(!spatial3DOpen);
+            }}
+            className={`rounded-full p-1.5 transition-colors ${
+              spatial3DOpen
+                ? "bg-[var(--text-primary)] text-[var(--bg-panel-solid)]"
+                : "text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+            }`}
+            aria-label="Toggle 3D spatial view"
+            title="Toggle 3D Spatial View"
+          >
+            <Box className="h-3.5 w-3.5" />
           </button>
           <button
             type="button"

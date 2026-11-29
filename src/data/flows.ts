@@ -1,6 +1,7 @@
+import { EXPANDED_ECONOMIC_FLOWS } from "@/data/expandedFlows";
 import type { EconomicFlow } from "@/lib/schemas";
 
-export const ECONOMIC_FLOWS: EconomicFlow[] = [
+const BASE_ECONOMIC_FLOWS: EconomicFlow[] = [
   // ==========================================
   // RESOURCE -> INDUSTRY (Primary to Value-Add)
   // ==========================================
@@ -1240,3 +1241,5 @@ export const ECONOMIC_FLOWS: EconomicFlow[] = [
     },
   },
 ];
+
+export const ECONOMIC_FLOWS: EconomicFlow[] = [...BASE_ECONOMIC_FLOWS, ...EXPANDED_ECONOMIC_FLOWS];

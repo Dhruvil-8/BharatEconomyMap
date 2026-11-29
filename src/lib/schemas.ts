@@ -187,11 +187,17 @@ export const SourceRecordSchema = z.object({
 });
 export type SourceRecord = z.infer<typeof SourceRecordSchema>;
 
+export const EduKindSchema = z.enum(["iit", "iim", "university_nit", "iti_nsti"]);
+export type EduKind = z.infer<typeof EduKindSchema>;
+export type EduSubFilter = "all" | EduKind;
+export type BasemapMode = "editorial" | "terrain" | "satellite";
+
 export const EconomicNodeSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
   pillar: PillarSchema,
   category: NodeCategorySchema,
+  eduKind: EduKindSchema.optional(),
   sector: z.string().min(1),
   sectorGroup: SectorGroupSchema.optional(),
   stateCode: z.string().min(2).max(4),
@@ -322,7 +328,11 @@ export type StateShadingMode =
   | "it_exports"
   | "iti_density"
   | "sfurti_clusters"
-  | "tourism_visits";
+  | "tourism_visits"
+  | "re_capacity_gw"
+  | "water_stress"
+  | "cold_deficit"
+  | "connectivity_2030";
 
 export type FlowDisplayMode = "off" | "static" | "pulse";
 
@@ -332,12 +342,33 @@ export type LensPreset =
   | "resources"
   | "industry_freight"
   | "education_talent"
+  | "skills"
+  | "tourism"
   | "tourism_skills"
   | "infra_evolution";
+
+export type TourismSubFilter =
+  | "all"
+  | "cultural_royal"
+  | "ayurveda_wellness"
+  | "unesco_heritage"
+  | "treks_nature"
+  | "jyotirlinga"
+  | "char_dham"
+  | "scriptural_pilgrimage"
+  | "shakti_peetha";
 
 export interface LayerState {
   resourceBelts: boolean;
   tourismCircuits: boolean;
+  tourismCulturalRoyal: boolean;
+  tourismAyurvedaWellness: boolean;
+  tourismUnesco: boolean;
+  tourismTreksNature: boolean;
+  tourismJyotirlingas: boolean;
+  tourismCharDham: boolean;
+  tourismScriptural: boolean;
+  tourismShaktiPeethas: boolean;
   resourceHubs: boolean;
   industryClusters: boolean;
   itGccHubs: boolean;
@@ -403,3 +434,82 @@ export const StoryConfigSchema = z.object({
   chapters: z.array(StoryChapterSchema).min(2),
 });
 export type StoryConfig = z.infer<typeof StoryConfigSchema>;
+
+export const TourismCategorySchema = z.enum([
+  "shakti_peetha",
+  "jyotirlinga",
+  "char_dham",
+  "scriptural_pilgrimage",
+  "unesco_heritage",
+  "cultural_royal",
+  "ayurveda_wellness",
+  "trekking_trail",
+  "wildlife_nature",
+]);
+export type TourismCategory = z.infer<typeof TourismCategorySchema>;
+
+export const TourismSiteSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  category: TourismCategorySchema,
+  alsoInCategories: z.array(TourismCategorySchema).optional(),
+  circuitTag: z.string().min(1),
+  country: z.string().min(1),
+  stateName: z.string().min(1),
+  districtOrRegion: z.string().min(1),
+  lat: z.number(),
+  lng: z.number(),
+  shaktiPeethaNo: z.number().int().optional(),
+  jyotirlingaNo: z.number().int().optional(),
+  stotramVerse: z.string().optional(),
+  scriptureRef: z.string().optional(),
+  sacredPart: z.string().optional(),
+  deityForms: z.string().optional(),
+  bestSeason: z.string().min(1),
+  elevationOrDifficulty: z.string().optional(),
+  annualFootfall: z.string().optional(),
+  summary: z.string().min(1),
+  story: z.string().min(1),
+  howToReach: z.object({
+    nearestAirport: z.string().min(1),
+    nearestRail: z.string().min(1),
+    roadLastMile: z.string().min(1),
+    permitOrYatraNote: z.string().optional(),
+  }),
+  officialLinks: z.array(
+    z.object({
+      label: z.string().min(1),
+      url: z.string().url(),
+      kind: z.string().min(1),
+    }),
+  ),
+});
+export type TourismSite = z.infer<typeof TourismSiteSchema>;
+
+export interface StateMacroProfile {
+  state_name: string;
+  state_code: string;
+  region: "North" | "West" | "Central" | "East" | "Northeast" | "South" | "Islands";
+  gsdp_lakh_cr: number;
+  per_capita_income_inr: number;
+  agri_gva_pct: number;
+  industry_gva_pct: number;
+  services_gva_pct: number;
+  operational_itis: number;
+  iti_density_per_lakh: number;
+  cold_storage_lakh_mt: number;
+  cold_storage_deficit_pct: number;
+  sez_industrial_parks: number;
+  major_ports_airports: number;
+  re_capacity_gw: number;
+  exports_usd_bn: number;
+  msme_udyam_lakh: number;
+  water_stress_index: number;
+  connectivity_2024: number;
+  connectivity_2030: number;
+  population_density_sqkm: number;
+  urbanization_pct: number;
+  flagship_sector: string;
+  key_bottleneck: string;
+  centroid: { lat: number; lng: number };
+}

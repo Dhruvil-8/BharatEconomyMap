@@ -27,10 +27,19 @@ export function CommandSearch() {
         e.preventDefault();
         setSearchOpen(true);
       } else if (e.key === "Escape") {
+        const st = useAtlasStore.getState();
         if (searchOpen) {
           setSearchOpen(false);
+        } else if (st.analyticsOpen) {
+          st.setAnalyticsOpen(false);
+        } else if (st.compareMatrixOpen) {
+          st.setCompareMatrixOpen(false);
+        } else if (st.showMethodology) {
+          st.setShowMethodology(false);
+        } else if (st.spatial3DOpen) {
+          st.setSpatial3DOpen(false);
         } else {
-          useAtlasStore.getState().setSelected(null);
+          st.setSelected(null);
         }
       }
     };

@@ -25,8 +25,8 @@ import { layersForLens, useAtlasStore } from "@/lib/store";
 
 describe("India Spatial Flow Atlas graph integrity", () => {
   it("indexes all 23 IITs, 21 IIMs, expanded nodes, flows, corridors, and belts consistently", () => {
-    const iits = ECONOMIC_NODES.filter((n) => n.pillar === "education" && n.name.includes("IIT "));
-    const iims = ECONOMIC_NODES.filter((n) => n.pillar === "education" && n.name.includes("IIM "));
+    const iits = ECONOMIC_NODES.filter((n) => n.pillar === "education" && /\bIIT\b/.test(n.name));
+    const iims = ECONOMIC_NODES.filter((n) => n.pillar === "education" && /\bIIM\b/.test(n.name));
     expect(iits.length).toBe(23);
     expect(iims.length).toBe(21);
     expect(ECONOMIC_NODES.length).toBeGreaterThanOrEqual(95);
@@ -151,5 +151,12 @@ describe("India Spatial Flow Atlas graph integrity", () => {
     expect(after.stateShading).toBe("standard");
     expect(after.showLanding).toBe(true);
     expect(after.compareNodeIds.length).toBe(0);
+
+    const isolatedNodes = ECONOMIC_NODES.filter(
+      (n) =>
+        (incomingFlowsByNode.get(n.id)?.length ?? 0) === 0 &&
+        (outgoingFlowsByNode.get(n.id)?.length ?? 0) === 0,
+    );
+    expect(isolatedNodes.length).toBe(0);
   });
 });

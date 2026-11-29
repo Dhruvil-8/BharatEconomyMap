@@ -10,6 +10,7 @@ import { MAJOR_RIVERS } from "../src/data/rivers";
 import { DATASET_RELEASE, SOURCES } from "../src/data/sources";
 import { STATE_PROFILES } from "../src/data/states";
 import { STORIES } from "../src/data/stories";
+import { TOURISM_SITES } from "../src/data/tourism";
 import {
   CorridorBriefSchema,
   EconomicFlowSchema,
@@ -22,6 +23,7 @@ import {
   SourceRecordSchema,
   StateProfileSchema,
   StoryConfigSchema,
+  TourismSiteSchema,
 } from "../src/lib/schemas";
 
 const errors: string[] = [];
@@ -311,6 +313,14 @@ for (const [code, profile] of Object.entries(STATE_PROFILES)) {
     errors.push(`StateProfile "${code}" invalid: ${res.error.message}`);
   }
   checkSources(`StateProfile "${code}"`, profile.provenance.sourceIds);
+}
+
+// 10b. Validate Tourism Sites
+for (const site of TOURISM_SITES) {
+  const res = TourismSiteSchema.safeParse(site);
+  if (!res.success) {
+    errors.push(`TourismSite "${site.id}" invalid: ${res.error.message}`);
+  }
 }
 
 // 11. Enforce geometry size budget (< 2 MB per file)

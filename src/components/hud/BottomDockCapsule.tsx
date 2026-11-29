@@ -1,36 +1,42 @@
-import { Clock, Compass, Layers, SlidersHorizontal, X } from "lucide-react";
-import { useMemo, useState } from "react";
+import { Clock, Compass, Layers, RotateCcw, Search, SlidersHorizontal, X } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { matchesEduSubFilter, matchesTourismFilters } from "@/components/map/layerBuilders";
 import { INFRA_CORRIDORS } from "@/data/corridors";
 import { ECONOMIC_NODES } from "@/data/nodes";
+import { stateMacroByCode } from "@/data/stateMacroMetrics";
 import { STATE_PROFILES } from "@/data/states";
+import { TOURISM_SITES } from "@/data/tourism";
 import { nodesByStateCode } from "@/lib/graphIndex";
 import type {
+  BasemapMode,
+  EduSubFilter,
   FlowDisplayMode,
   LayerState,
   LensPreset,
   SectorGroup,
   StateShadingMode,
+  TourismSubFilter,
 } from "@/lib/schemas";
-import { useAtlasStore } from "@/lib/store";
+import { ALL_LAYERS_ON, useAtlasStore } from "@/lib/store";
 
 const LENS_OPTIONS: Array<{ id: LensPreset; label: string }> = [
   { id: "all", label: "All Flows" },
   { id: "resources", label: "Resources & Agri" },
   { id: "industry_freight", label: "Industry" },
   { id: "education_talent", label: "Education & Talent" },
-  { id: "tourism_skills", label: "Skills & Tourism" },
+  { id: "tourism", label: "Tourism & Heritage" },
   { id: "infra_evolution", label: "Infra" },
 ];
 
-const SECTOR_OPTIONS: Array<{ id: SectorGroup; label: string }> = [
-  { id: "all", label: "All Sectors" },
-  { id: "auto_engineering", label: "Auto & Engineering" },
-  { id: "semicon_electronics", label: "Semicon & Electronics" },
-  { id: "pharma_biotech", label: "Pharma & Biotech" },
-  { id: "steel_minerals", label: "Steel & Minerals" },
-  { id: "it_gcc", label: "IT, R&D & GCCs" },
-  { id: "textiles", label: "Textiles & Apparel" },
-  { id: "agri_plantations", label: "Agri, Tea & Spices" },
+const SECTOR_OPTIONS: Array<{ id: SectorGroup; label: string; short: string }> = [
+  { id: "all", label: "All Sectors", short: "All" },
+  { id: "auto_engineering", label: "Auto & Engineering", short: "Auto" },
+  { id: "semicon_electronics", label: "Semicon & Electronics", short: "Semicon" },
+  { id: "pharma_biotech", label: "Pharma & Biotech", short: "Pharma" },
+  { id: "steel_minerals", label: "Steel & Minerals", short: "Steel" },
+  { id: "it_gcc", label: "IT, R&D & GCCs", short: "IT / GCC" },
+  { id: "textiles", label: "Textiles & Apparel", short: "Textiles" },
+  { id: "agri_plantations", label: "Agri, Tea & Spices", short: "Agri" },
 ];
 
 const MILESTONES = [
@@ -46,99 +52,189 @@ const LAYER_GROUPS: Array<{
   items: Array<{ key: keyof LayerState; label: string }>;
 }> = [
   {
-    title: "Agriculture & Natural Resources",
+    title: "Agriculture & Resources",
     swatchClass: "rounded-full bg-[var(--pillar-resources)]",
     items: [
-      { key: "resourceBelts", label: "Crop, Plantation & Mineral Belts" },
-      { key: "resourceHubs", label: "Primary Extraction & Mandi Hubs" },
-      { key: "flowResourceToIndustry", label: "Input Flows -> Industry" },
+      { key: "resourceBelts", label: "Crop & Mineral Belts" },
+      { key: "resourceHubs", label: "Mandi & Ore Hubs" },
+      { key: "flowResourceToIndustry", label: "Input Flows" },
     ],
   },
   {
-    title: "Industry Clusters & Anchor Firms",
+    title: "Industry & Exports",
     swatchClass: "rounded-[2px] bg-[var(--pillar-industry)]",
     items: [
-      { key: "industryClusters", label: "Manufacturing Clusters" },
-      { key: "itGccHubs", label: "IT, R&D & GCC Hubs" },
-      { key: "flowGoodsToGateway", label: "Goods & Exports -> Gateways" },
+      { key: "industryClusters", label: "Manufacturing" },
+      { key: "itGccHubs", label: "IT & GCCs" },
+      { key: "flowGoodsToGateway", label: "Export Flows" },
     ],
   },
   {
-    title: "Top Education, Skills & Tourism",
+    title: "Education & Skills",
     swatchClass: "bg-[var(--pillar-education)] [clip-path:polygon(50%_0%,100%_100%,0%_100%)]",
     items: [
-      { key: "educationInstitutes", label: "IITs, IIMs, BITS, AIIMS, NITs" },
-      { key: "flowTalentToCluster", label: "Campus & ITI Workforce Pipelines" },
-      { key: "tourismCircuits", label: "Tourism & Hospitality Value Circuits" },
+      { key: "educationInstitutes", label: "Campuses & ITIs" },
+      { key: "flowTalentToCluster", label: "Talent Flows" },
     ],
   },
   {
-    title: "City Clusters, Ports & Rivers",
+    title: "Tourism & Heritage (150)",
+    swatchClass: "rounded-full bg-amber-600",
+    items: [
+      { key: "tourismCircuits", label: "Master Layer" },
+      { key: "tourismCulturalRoyal", label: "Royal (15)" },
+      { key: "tourismAyurvedaWellness", label: "Ayurveda (10)" },
+      { key: "tourismUnesco", label: "UNESCO" },
+      { key: "tourismTreksNature", label: "Treks & Wild" },
+      { key: "tourismJyotirlingas", label: "Jyotirlingas" },
+      { key: "tourismCharDham", label: "Char Dham" },
+      { key: "tourismScriptural", label: "Scriptural" },
+      { key: "tourismShaktiPeethas", label: "51 Shakti Peethas" },
+    ],
+  },
+  {
+    title: "Gateways, Rivers & Infra",
     swatchClass: "rounded-full border-2 border-[var(--pillar-city)] bg-transparent",
     items: [
-      { key: "cityGateways", label: "Metros, Seaports & Cargo Airports" },
-      { key: "flowCapitalHq", label: "Corporate HQ & Capital Linkages" },
-      { key: "rivers", label: "Major Indian Rivers" },
-    ],
-  },
-  {
-    title: "Infrastructure Backbone",
-    swatchClass: "h-1! w-3.5! rounded-none bg-[var(--pillar-pipeline)]",
-    items: [
-      { key: "corridorsRailFoundation", label: "Rail Trunks & Golden Quad" },
-      { key: "corridorsExpresswaysDfc", label: "DFCs, Expressways & Waterways" },
-      { key: "corridorsPipeline2030", label: "2030 Industrial Corridors" },
+      { key: "cityGateways", label: "Cities & Ports" },
+      { key: "flowCapitalHq", label: "Capital HQs" },
+      { key: "rivers", label: "Rivers" },
+      { key: "corridorsRailFoundation", label: "Rail & GQ" },
+      { key: "corridorsExpresswaysDfc", label: "DFC & Expr" },
+      { key: "corridorsPipeline2030", label: "2030 Pipeline" },
     ],
   },
 ];
 
 type PopoverKind = "layers" | "directory" | null;
-type DirectoryTab = "states" | "industry" | "education" | "gateways";
-type EduSubFilter = "all" | "iit" | "iim" | "other";
+type ControlTab = "layers" | "filters" | "map";
+type DirectoryTab = "states" | "industry" | "education" | "gateways" | "tourism";
 
-const SHADING_OPTIONS: Array<{ id: StateShadingMode; label: string; legend: string }> = [
-  { id: "standard", label: "Standard", legend: "" },
+const BASEMAP_OPTIONS: Array<{ id: BasemapMode; label: string }> = [
+  { id: "editorial", label: "Editorial" },
+  { id: "terrain", label: "Terrain (Topo)" },
+  { id: "satellite", label: "Satellite" },
+];
+
+const EDU_SUBFILTER_OPTIONS: Array<{ id: EduSubFilter; label: string }> = [
+  { id: "all", label: "All Campuses" },
+  { id: "iit", label: "IITs (23)" },
+  { id: "iim", label: "IIMs (21)" },
+  { id: "university_nit", label: "Univs / NITs" },
+  { id: "iti_nsti", label: "ITIs / NSTIs" },
+];
+
+const TOURISM_SUBFILTER_OPTIONS: Array<{ id: TourismSubFilter; label: string }> = [
+  { id: "all", label: "All (150)" },
+  { id: "cultural_royal", label: "Royal & Culture" },
+  { id: "ayurveda_wellness", label: "Ayurveda & Yoga" },
+  { id: "unesco_heritage", label: "UNESCO" },
+  { id: "treks_nature", label: "Treks & Wildlife" },
+  { id: "jyotirlinga", label: "Jyotirlingas" },
+  { id: "char_dham", label: "Char Dham" },
+  { id: "scriptural_pilgrimage", label: "Scriptural" },
+  { id: "shakti_peetha", label: "51 Shakti Peethas" },
+];
+
+const SHADING_GROUPS: Array<{
+  group: string;
+  items: Array<{
+    id: StateShadingMode;
+    label: string;
+    legend: string;
+    ramp?: [string, string, string, string];
+  }>;
+}> = [
   {
-    id: "value_engine",
-    label: "Economic Engine",
-    legend: "Shading: Industrial & Innovation Concentration",
+    group: "Economy & Trade",
+    items: [
+      { id: "standard", label: "Standard", legend: "" },
+      {
+        id: "value_engine",
+        label: "Economic Engine",
+        legend: "Industrial & Innovation Archetypes",
+      },
+      {
+        id: "gdp_share",
+        label: "GDP Share",
+        legend: "FY25 GSDP Share (MH 13.7% → WB 5.7%)",
+        ramp: ["#F8DACC", "#F1C2B2", "#E5A698", "#C87364"],
+      },
+      {
+        id: "merch_exports",
+        label: "Merch Exports",
+        legend: "Merchandise Exports Share (GJ 27.5% → UP 4.5%)",
+        ramp: ["#F8D6B6", "#EEB686", "#DE925C", "#B86028"],
+      },
+      {
+        id: "credit_cdr",
+        label: "Bank Credit (CDR)",
+        legend: "RBI Credit-to-Deposit Ratio (AP 151%, TN 115% vs JH 39%)",
+        ramp: ["#EECCB4", "#D0E2D6", "#A4D4B8", "#76BC98"],
+      },
+      {
+        id: "it_exports",
+        label: "IT Exports",
+        legend: "STPI IT/ITeS Exports (KA 45.2%, MH 21%, TG 18%)",
+        ramp: ["#D4EAEC", "#AEDADE", "#86C6CC", "#4C9BA4"],
+      },
+    ],
   },
   {
-    id: "gdp_share",
-    label: "GDP Share (Top 6)",
-    legend: "Shading: FY25 GSDP Share (MH 13.7% -> WB 5.7%)",
+    group: "Workforce, MSMEs & Tourism",
+    items: [
+      {
+        id: "iti_density",
+        label: "ITI Workforce",
+        legend: "MSDE/DGT ITI Seats (UP 4.22L, MH 1.87L, BR 1.67L)",
+        ramp: ["#E4EAF5", "#CEDAF2", "#B0C4EC", "#8EA8E0"],
+      },
+      {
+        id: "sfurti_clusters",
+        label: "MSME SFURTI",
+        legend: "Functional Artisan Clusters (UP 43, OD 40, MP 36)",
+        ramp: ["#E4F0E6", "#D0E6D4", "#AED4B6", "#84BA92"],
+      },
+      {
+        id: "tourism_visits",
+        label: "Tourism Visits",
+        legend: "Domestic & Foreign Tourist Visits (UP 647M, MH #1 FTV)",
+        ramp: ["#FAE4CD", "#F5D0AE", "#ECB68A", "#E09A66"],
+      },
+    ],
   },
   {
-    id: "merch_exports",
-    label: "Merch Exports",
-    legend: "Shading: Merchandise Exports Share (GJ 27.5% -> UP 4.5%)",
-  },
-  {
-    id: "credit_cdr",
-    label: "Bank Credit (CDR)",
-    legend: "Shading: RBI Credit-to-Deposit Ratio (AP 151%, TN 115%, TG 112% vs JH 39%, OD 48%)",
-  },
-  {
-    id: "it_exports",
-    label: "IT Exports",
-    legend: "Shading: STPI Software & IT/ITeS Exports (KA 45.2% -> HR 3.5%)",
-  },
-  {
-    id: "iti_density",
-    label: "ITI Workforce",
-    legend: "Shading: MSDE/DGT ITI Network (UP 4.22L seats, MH 1.87L, BR 1.67L, RJ 1.28L)",
-  },
-  {
-    id: "sfurti_clusters",
-    label: "MSME SFURTI",
-    legend: "Shading: Functional SFURTI Artisan Clusters (UP 43, OD 40, MP 36, AS 33, MN 19)",
-  },
-  {
-    id: "tourism_visits",
-    label: "Tourism Value",
-    legend: "Shading: Tourism Visits (UP 647M dom, MH #1 Foreign 3.71M, TN 307M, KA 305M)",
+    group: "Clean Energy, Stress & 2030 (36 States)",
+    items: [
+      {
+        id: "re_capacity_gw",
+        label: "RE Capacity (GW)",
+        legend: "MNRE Renewable & Hydro Capacity (RJ 35.4 GW, GJ 34.9 GW)",
+        ramp: ["#E4F0E8", "#C4E4D0", "#98D0B0", "#68B88E"],
+      },
+      {
+        id: "water_stress",
+        label: "Water Stress",
+        legend: "CGWB / NITI Water Stress Index (0–100)",
+        ramp: ["#E0ECE2", "#F6D4B8", "#EEB092", "#E0867C"],
+      },
+      {
+        id: "cold_deficit",
+        label: "Cold-Chain Deficit",
+        legend: "NCCD Cold-Storage Demand Deficit (%)",
+        ramp: ["#E4EEE4", "#F6D8C2", "#F0BCA2", "#E49884"],
+      },
+      {
+        id: "connectivity_2030",
+        label: "2030 Connectivity",
+        legend: "Projected 2030 Corridor Readiness Score (0–100)",
+        ramp: ["#E6ECF4", "#CEDEF2", "#AEC8EC", "#88AEE0"],
+      },
+    ],
   },
 ];
+
+const ALL_SHADING_ITEMS = SHADING_GROUPS.flatMap((g) => g.items);
 
 const FLOW_MODES: Array<{ id: FlowDisplayMode; label: string }> = [
   { id: "off", label: "Off" },
@@ -150,54 +246,106 @@ export function BottomDockCapsule() {
   const perspective = useAtlasStore((s) => s.perspective);
   const showLanding = useAtlasStore((s) => s.showLanding);
   const lens = useAtlasStore((s) => s.lens);
+  const basemapMode = useAtlasStore((s) => s.basemapMode);
   const sectorFilter = useAtlasStore((s) => s.sectorFilter);
+  const eduSubFilter = useAtlasStore((s) => s.eduSubFilter);
+  const tourismSubFilter = useAtlasStore((s) => s.tourismSubFilter);
   const stateShading = useAtlasStore((s) => s.stateShading);
   const layers = useAtlasStore((s) => s.layers);
   const timelineEnabled = useAtlasStore((s) => s.timelineEnabled);
   const timelineYear = useAtlasStore((s) => s.timelineYear);
   const showCatalystHalos = useAtlasStore((s) => s.showCatalystHalos);
   const showModeledFlows = useAtlasStore((s) => s.showModeledFlows);
+  const showAllTiers = useAtlasStore((s) => s.showAllTiers);
   const flowMode = useAtlasStore((s) => s.flowMode);
   const selected = useAtlasStore((s) => s.selected);
 
   const setLens = useAtlasStore((s) => s.setLens);
+  const setBasemapMode = useAtlasStore((s) => s.setBasemapMode);
   const setSectorFilter = useAtlasStore((s) => s.setSectorFilter);
+  const setEduSubFilter = useAtlasStore((s) => s.setEduSubFilter);
+  const setTourismSubFilter = useAtlasStore((s) => s.setTourismSubFilter);
   const setStateShading = useAtlasStore((s) => s.setStateShading);
   const toggleLayer = useAtlasStore((s) => s.toggleLayer);
+  const setLayers = useAtlasStore((s) => s.setLayers);
+  const resetLayersAndFilters = useAtlasStore((s) => s.resetLayersAndFilters);
   const setTimelineEnabled = useAtlasStore((s) => s.setTimelineEnabled);
   const setTimelineYear = useAtlasStore((s) => s.setTimelineYear);
   const setShowCatalystHalos = useAtlasStore((s) => s.setShowCatalystHalos);
   const setShowModeledFlows = useAtlasStore((s) => s.setShowModeledFlows);
+  const setShowAllTiers = useAtlasStore((s) => s.setShowAllTiers);
   const setFlowMode = useAtlasStore((s) => s.setFlowMode);
   const setSelected = useAtlasStore((s) => s.setSelected);
   const flyTo = useAtlasStore((s) => s.flyTo);
 
   const [openPopover, setOpenPopover] = useState<PopoverKind>(null);
+  const [controlTab, setControlTab] = useState<ControlTab>("filters");
   const [dirTab, setDirTab] = useState<DirectoryTab>("states");
-  const [eduFilter, setEduFilter] = useState<EduSubFilter>("all");
+  const [dirQuery, setDirQuery] = useState("");
+
+  useEffect(() => {
+    if (!openPopover) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpenPopover(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [openPopover]);
 
   const directoryNodes = useMemo(() => {
+    const q = dirQuery.trim().toLowerCase();
+    const matchesQ = (name: string, extra: string) =>
+      !q || name.toLowerCase().includes(q) || extra.toLowerCase().includes(q);
+
     if (dirTab === "industry") {
-      return ECONOMIC_NODES.filter((n) => n.pillar === "industry").sort(
-        (a, b) => b.metrics.rankWeight - a.metrics.rankWeight,
-      );
+      return ECONOMIC_NODES.filter(
+        (n) =>
+          n.pillar === "industry" &&
+          matchesQ(n.name, `${n.stateCode} ${n.sector} ${n.regionLabel}`),
+      ).sort((a, b) => b.metrics.rankWeight - a.metrics.rankWeight);
     }
     if (dirTab === "education") {
-      return ECONOMIC_NODES.filter((n) => {
-        if (n.pillar !== "education") return false;
-        if (eduFilter === "iit") return n.name.includes("IIT ");
-        if (eduFilter === "iim") return n.name.includes("IIM ");
-        if (eduFilter === "other") return !n.name.includes("IIT ") && !n.name.includes("IIM ");
-        return true;
-      }).sort((a, b) => b.metrics.rankWeight - a.metrics.rankWeight);
+      return ECONOMIC_NODES.filter(
+        (n) =>
+          n.pillar === "education" &&
+          matchesEduSubFilter(n, eduSubFilter) &&
+          matchesQ(n.name, `${n.stateCode} ${n.regionLabel}`),
+      ).sort((a, b) => b.metrics.rankWeight - a.metrics.rankWeight);
     }
     if (dirTab === "gateways") {
-      return ECONOMIC_NODES.filter((n) => n.pillar === "city_gateway").sort(
-        (a, b) => b.metrics.rankWeight - a.metrics.rankWeight,
-      );
+      return ECONOMIC_NODES.filter(
+        (n) => n.pillar === "city_gateway" && matchesQ(n.name, `${n.stateCode} ${n.regionLabel}`),
+      ).sort((a, b) => b.metrics.rankWeight - a.metrics.rankWeight);
     }
     return [];
-  }, [dirTab, eduFilter]);
+  }, [dirTab, eduSubFilter, dirQuery]);
+
+  const directoryTourism = useMemo(() => {
+    if (dirTab !== "tourism") return [];
+    const q = dirQuery.trim().toLowerCase();
+    return TOURISM_SITES.filter((t) => {
+      if (!matchesTourismFilters(t, ALL_LAYERS_ON, tourismSubFilter)) return false;
+      if (!q) return true;
+      return (
+        t.name.toLowerCase().includes(q) ||
+        t.stateName.toLowerCase().includes(q) ||
+        t.circuitTag.toLowerCase().includes(q)
+      );
+    });
+  }, [dirTab, tourismSubFilter, dirQuery]);
+
+  const directoryStates = useMemo(() => {
+    const q = dirQuery.trim().toLowerCase();
+    return Object.values(STATE_PROFILES)
+      .filter(
+        (st) =>
+          !q ||
+          st.name.toLowerCase().includes(q) ||
+          st.code.toLowerCase().includes(q) ||
+          st.economicRole.toLowerCase().includes(q),
+      )
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [dirQuery]);
 
   if (perspective !== "atlas" || showLanding) return null;
 
@@ -212,7 +360,24 @@ export function BottomDockCapsule() {
   ).length;
   const currentMilestone =
     MILESTONES.find((m) => timelineYear <= m.year) ?? MILESTONES[MILESTONES.length - 1];
-  const activeShadingOption = SHADING_OPTIONS.find((s) => s.id === stateShading);
+  const activeShadingOption = ALL_SHADING_ITEMS.find((s) => s.id === stateShading);
+
+  const hasActiveFilter =
+    sectorFilter !== "all" ||
+    eduSubFilter !== "all" ||
+    tourismSubFilter !== "all" ||
+    stateShading !== "standard" ||
+    basemapMode !== "editorial" ||
+    showAllTiers;
+
+  const toggleGroupAll = (items: Array<{ key: keyof LayerState }>) => {
+    const allOn = items.every((it) => layers[it.key]);
+    const patch: Partial<LayerState> = {};
+    for (const it of items) {
+      patch[it.key] = !allOn;
+    }
+    setLayers(patch);
+  };
 
   return (
     <div
@@ -220,143 +385,483 @@ export function BottomDockCapsule() {
         selected ? "lg:pr-[436px]" : ""
       }`}
     >
-      {/* Compact State Value Shading Legend Chip */}
-      {activeShadingOption && activeShadingOption.id !== "standard" && (
-        <div className="editorial-panel pointer-events-auto mb-1.5 flex items-center gap-2 rounded-full px-3 py-1 text-[10px] font-medium text-[var(--text-secondary)]">
-          <span className="inline-block h-2 w-2 rounded-full bg-[var(--pillar-industry)]" />
-          <span>{activeShadingOption.legend}</span>
+      {/* Active Filter Summary Strip (Always visible when any filter/shading/basemap is active) */}
+      {hasActiveFilter && (
+        <div className="editorial-panel pointer-events-auto mb-1.5 flex max-w-[95vw] flex-wrap items-center justify-center gap-1 rounded-full px-2.5 py-1 text-[10px]">
+          <span className="px-1 font-semibold tracking-wider text-[var(--text-muted)] uppercase">
+            Active:
+          </span>
+          {basemapMode !== "editorial" && (
+            <button
+              type="button"
+              onClick={() => setBasemapMode("editorial")}
+              className="inline-flex items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2 py-0.5 font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
+            >
+              <span>Basemap: {basemapMode === "terrain" ? "Terrain" : "Satellite"}</span>
+              <X className="h-2.5 w-2.5 text-[var(--text-muted)]" />
+            </button>
+          )}
+          {stateShading !== "standard" && activeShadingOption && (
+            <button
+              type="button"
+              onClick={() => setStateShading("standard")}
+              className="inline-flex items-center gap-1 rounded-full border border-[var(--pillar-industry)]/40 bg-[var(--pillar-industry)]/10 px-2 py-0.5 font-medium text-[var(--pillar-industry)] hover:bg-[var(--pillar-industry)]/15"
+            >
+              <span>Shading: {activeShadingOption.label}</span>
+              <X className="h-2.5 w-2.5" />
+            </button>
+          )}
+          {sectorFilter !== "all" && (
+            <button
+              type="button"
+              onClick={() => setSectorFilter("all")}
+              className="inline-flex items-center gap-1 rounded-full border border-[var(--pillar-industry)]/40 bg-[var(--pillar-industry)]/10 px-2 py-0.5 font-medium text-[var(--pillar-industry)] hover:bg-[var(--pillar-industry)]/15"
+            >
+              <span>
+                Sector: {SECTOR_OPTIONS.find((s) => s.id === sectorFilter)?.short ?? sectorFilter}
+              </span>
+              <X className="h-2.5 w-2.5" />
+            </button>
+          )}
+          {eduSubFilter !== "all" && (
+            <button
+              type="button"
+              onClick={() => setEduSubFilter("all")}
+              className="inline-flex items-center gap-1 rounded-full border border-[var(--pillar-education)]/40 bg-[var(--pillar-education)]/10 px-2 py-0.5 font-medium text-[var(--pillar-education)] hover:bg-[var(--pillar-education)]/15"
+            >
+              <span>
+                Edu:{" "}
+                {EDU_SUBFILTER_OPTIONS.find((e) => e.id === eduSubFilter)?.label ?? eduSubFilter}
+              </span>
+              <X className="h-2.5 w-2.5" />
+            </button>
+          )}
+          {tourismSubFilter !== "all" && (
+            <button
+              type="button"
+              onClick={() => setTourismSubFilter("all")}
+              className="inline-flex items-center gap-1 rounded-full border border-amber-600/40 bg-amber-600/10 px-2 py-0.5 font-medium text-amber-700 hover:bg-amber-600/15 dark:text-amber-400"
+            >
+              <span>
+                Tourism:{" "}
+                {TOURISM_SUBFILTER_OPTIONS.find((t) => t.id === tourismSubFilter)?.label ??
+                  tourismSubFilter}
+              </span>
+              <X className="h-2.5 w-2.5" />
+            </button>
+          )}
+          {showAllTiers && (
+            <button
+              type="button"
+              onClick={() => setShowAllTiers(false)}
+              className="inline-flex items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2 py-0.5 font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
+            >
+              <span>All 236 Hubs</span>
+              <X className="h-2.5 w-2.5 text-[var(--text-muted)]" />
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={resetLayersAndFilters}
+            className="inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+            title="Clear all filters and reset layers"
+          >
+            <RotateCcw className="h-2.5 w-2.5" />
+            <span>Reset</span>
+          </button>
         </div>
       )}
 
-      {/* Expandable Popovers (Layers or Directory) */}
-      {openPopover === "layers" && (
-        <div className="editorial-panel pointer-events-auto mb-2 w-[360px] max-w-[94vw] overflow-hidden rounded-xl">
-          <div className="flex items-center justify-between border-b border-[var(--border-panel)] px-3.5 py-2.5">
-            <span className="text-xs font-semibold text-[var(--text-primary)]">
-              Map Layers &amp; Sector Filter
-            </span>
+      {/* Context-sensitive 1-click Sub-Filter Bar */}
+      {lens === "industry_freight" && (
+        <div className="editorial-panel pointer-events-auto mb-1.5 flex max-w-[95vw] flex-wrap items-center justify-center gap-1 rounded-full px-2.5 py-1">
+          <span className="px-1 text-[10px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
+            Sector:
+          </span>
+          {SECTOR_OPTIONS.map((sec) => (
             <button
+              key={sec.id}
               type="button"
-              onClick={() => setOpenPopover(null)}
-              className="rounded p-1 text-[var(--text-muted)] hover:bg-[var(--bg-hover)]"
-              aria-label="Close layers menu"
+              onClick={() => setSectorFilter(sec.id)}
+              className={`rounded-full border px-2 py-0.5 text-[10px] font-medium transition-colors ${
+                sectorFilter === sec.id
+                  ? "border-[var(--pillar-industry)] bg-[var(--pillar-industry)] text-white"
+                  : "border-[var(--border-hairline)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
+              }`}
             >
-              <X className="h-3.5 w-3.5" />
+              {sec.short}
             </button>
+          ))}
+        </div>
+      )}
+
+      {lens === "education_talent" && (
+        <div className="editorial-panel pointer-events-auto mb-1.5 flex flex-wrap items-center justify-center gap-1 rounded-full px-2.5 py-1">
+          <span className="px-1 text-[10px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
+            Institutes:
+          </span>
+          {EDU_SUBFILTER_OPTIONS.map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => setEduSubFilter(opt.id)}
+              className={`rounded-full border px-2 py-0.5 text-[10px] font-medium transition-colors ${
+                eduSubFilter === opt.id
+                  ? "border-[var(--pillar-education)] bg-[var(--pillar-education)] text-white"
+                  : "border-[var(--border-hairline)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {lens === "tourism" && (
+        <div className="editorial-panel pointer-events-auto mb-1.5 flex max-w-[95vw] flex-wrap items-center justify-center gap-1 rounded-full px-2.5 py-1">
+          <span className="px-1 text-[10px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
+            Circuits:
+          </span>
+          {TOURISM_SUBFILTER_OPTIONS.map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => setTourismSubFilter(opt.id)}
+              className={`rounded-full border px-2 py-0.5 text-[10px] font-medium transition-colors ${
+                tourismSubFilter === opt.id
+                  ? "border-amber-600 bg-amber-600 text-white"
+                  : "border-[var(--border-hairline)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Compact Color-Scale & Tourism Legend Strip */}
+      {((activeShadingOption && activeShadingOption.id !== "standard") || lens === "tourism") && (
+        <div className="editorial-panel pointer-events-auto mb-1.5 flex max-w-[95vw] flex-wrap items-center justify-center gap-3 rounded-full px-3 py-1 text-[10px] font-medium text-[var(--text-secondary)]">
+          {activeShadingOption && activeShadingOption.id !== "standard" && (
+            <div className="flex items-center gap-2">
+              {activeShadingOption.ramp && (
+                <div className="flex items-center gap-0.5" aria-hidden="true">
+                  <span className="mr-1 text-[9px] text-[var(--text-muted)]">Low</span>
+                  {activeShadingOption.ramp.map((c) => (
+                    <span
+                      key={c}
+                      className="inline-block h-2.5 w-3 first:rounded-l last:rounded-r"
+                      style={{ backgroundColor: c }}
+                    />
+                  ))}
+                  <span className="ml-1 text-[9px] text-[var(--text-muted)]">High</span>
+                </div>
+              )}
+              <span>{activeShadingOption.legend}</span>
+            </div>
+          )}
+          {lens === "tourism" && (
+            <div className="flex items-center gap-2.5 text-[10px]">
+              <span className="inline-flex items-center gap-1">
+                <span className="h-2 w-2 rounded-full bg-[#c2592b]" />
+                Sacred / Pilgrimage
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="h-2 w-2 rounded-full bg-[#b48220]" />
+                UNESCO &amp; Royal
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="h-2 w-2 rounded-full bg-[#2e7d5b]" />
+                Wellness &amp; Treks
+              </span>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Simplified 3-Tab Layers, Filters & Map Popover */}
+      {openPopover === "layers" && (
+        <div className="editorial-panel pointer-events-auto mb-2 w-[400px] max-w-[94vw] overflow-hidden rounded-xl">
+          <div className="flex items-center justify-between border-b border-[var(--border-panel)] px-3.5 py-2">
+            <div className="flex items-center gap-1">
+              {(
+                [
+                  ["filters", "Filters"],
+                  ["layers", "Layers"],
+                  ["map", "Map & Shading"],
+                ] as Array<[ControlTab, string]>
+              ).map(([tid, tlabel]) => (
+                <button
+                  key={tid}
+                  type="button"
+                  onClick={() => setControlTab(tid)}
+                  className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                    controlTab === tid
+                      ? "bg-[var(--text-primary)] text-[var(--bg-panel-solid)]"
+                      : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                  }`}
+                >
+                  {tlabel}
+                </button>
+              ))}
+            </div>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={resetLayersAndFilters}
+                className="rounded px-2 py-0.5 text-[10px] font-medium text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+                title="Reset all filters and layers"
+              >
+                Reset
+              </button>
+              <button
+                type="button"
+                onClick={() => setOpenPopover(null)}
+                className="rounded p-1 text-[var(--text-muted)] hover:bg-[var(--bg-hover)]"
+                aria-label="Close layers and filters menu"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
           </div>
 
-          <div className="thin-scroll max-h-[54vh] space-y-3 overflow-y-auto p-3.5">
-            <div>
-              <div className="mb-1.5 text-[10px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
-                State Value Shading
-              </div>
-              <div className="flex flex-wrap gap-1">
-                {SHADING_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => setStateShading(opt.id)}
-                    className={`rounded-full border px-2 py-0.5 text-[10px] font-medium transition-colors ${
-                      stateShading === opt.id
-                        ? "border-[var(--text-primary)] bg-[var(--text-primary)] text-[var(--bg-panel-solid)]"
-                        : "border-[var(--border-hairline)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="border-t border-[var(--border-panel)] pt-2.5">
-              <div className="mb-1.5 text-[10px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
-                Focus by Sector
-              </div>
-              <div className="flex flex-wrap gap-1">
-                {SECTOR_OPTIONS.map((sec) => (
-                  <button
-                    key={sec.id}
-                    type="button"
-                    onClick={() => setSectorFilter(sec.id)}
-                    className={`rounded-full border px-2 py-0.5 text-[10px] font-medium transition-colors ${
-                      sectorFilter === sec.id
-                        ? "border-[var(--text-primary)] bg-[var(--text-primary)] text-[var(--bg-panel-solid)]"
-                        : "border-[var(--border-hairline)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
-                    }`}
-                  >
-                    {sec.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="space-y-2.5 border-t border-[var(--border-panel)] pt-2.5">
-              {LAYER_GROUPS.map((group) => (
-                <div key={group.title} className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <span className={`inline-block h-2.5 w-2.5 shrink-0 ${group.swatchClass}`} />
-                    <span className="text-[11px] font-semibold text-[var(--text-primary)]">
-                      {group.title}
-                    </span>
+          <div className="thin-scroll max-h-[52vh] space-y-3 overflow-y-auto p-3.5">
+            {controlTab === "filters" && (
+              <>
+                <div className="flex items-center justify-between rounded-lg border border-[var(--border-panel)] bg-[var(--bg-subtle)] px-3 py-2">
+                  <div>
+                    <div className="text-[11px] font-semibold text-[var(--text-primary)]">
+                      Show All 236 Economic Hubs
+                    </div>
+                    <div className="text-[10px] text-[var(--text-muted)]">
+                      Bypass zoom-tier hiding at national view
+                    </div>
                   </div>
-                  <div className="space-y-0.5 pl-4">
-                    {group.items.map((item) => (
-                      <label
-                        key={item.key}
-                        className="flex cursor-pointer items-center gap-2 py-0.5 text-[11px] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                  <input
+                    type="checkbox"
+                    checked={showAllTiers}
+                    onChange={() => setShowAllTiers(!showAllTiers)}
+                    className="h-3.5 w-3.5 accent-[var(--text-primary)]"
+                  />
+                </div>
+
+                <div>
+                  <div className="mb-1.5 text-[10px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
+                    Industry Sector
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    {SECTOR_OPTIONS.map((sec) => (
+                      <button
+                        key={sec.id}
+                        type="button"
+                        onClick={() => setSectorFilter(sec.id)}
+                        className={`rounded-full border px-2 py-0.5 text-[10px] font-medium transition-colors ${
+                          sectorFilter === sec.id
+                            ? "border-[var(--text-primary)] bg-[var(--text-primary)] text-[var(--bg-panel-solid)]"
+                            : "border-[var(--border-hairline)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
+                        }`}
                       >
-                        <input
-                          type="checkbox"
-                          checked={layers[item.key]}
-                          onChange={() => toggleLayer(item.key)}
-                          className="h-3 w-3 accent-[var(--text-primary)]"
-                        />
-                        <span>{item.label}</span>
-                      </label>
+                        {sec.label}
+                      </button>
                     ))}
                   </div>
                 </div>
-              ))}
-            </div>
 
-            <div className="border-t border-[var(--border-panel)] pt-2">
-              <label className="flex cursor-pointer items-center justify-between text-[11px] text-[var(--text-muted)] hover:text-[var(--text-primary)]">
-                <span>Show modeled estimates (dashed arcs)</span>
-                <input
-                  type="checkbox"
-                  checked={showModeledFlows}
-                  onChange={() => setShowModeledFlows(!showModeledFlows)}
-                  className="h-3 w-3 accent-[var(--text-primary)]"
-                />
-              </label>
-            </div>
+                <div className="border-t border-[var(--border-panel)] pt-2.5">
+                  <div className="mb-1.5 text-[10px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
+                    Education &amp; Skilling
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    {EDU_SUBFILTER_OPTIONS.map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setEduSubFilter(opt.id)}
+                        className={`rounded-full border px-2 py-0.5 text-[10px] font-medium transition-colors ${
+                          eduSubFilter === opt.id
+                            ? "border-[var(--pillar-education)] bg-[var(--pillar-education)] text-white"
+                            : "border-[var(--border-hairline)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="border-t border-[var(--border-panel)] pt-2.5">
+                  <div className="mb-1.5 text-[10px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
+                    Tourism &amp; Heritage Circuit
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    {TOURISM_SUBFILTER_OPTIONS.map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setTourismSubFilter(opt.id)}
+                        className={`rounded-full border px-2 py-0.5 text-[10px] font-medium transition-colors ${
+                          tourismSubFilter === opt.id
+                            ? "border-amber-600 bg-amber-600 text-white"
+                            : "border-[var(--border-hairline)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="border-t border-[var(--border-panel)] pt-2">
+                  <label className="flex cursor-pointer items-center justify-between text-[11px] text-[var(--text-muted)] hover:text-[var(--text-primary)]">
+                    <span>Show modeled estimates (dashed arcs)</span>
+                    <input
+                      type="checkbox"
+                      checked={showModeledFlows}
+                      onChange={() => setShowModeledFlows(!showModeledFlows)}
+                      className="h-3 w-3 accent-[var(--text-primary)]"
+                    />
+                  </label>
+                </div>
+              </>
+            )}
+
+            {controlTab === "layers" && (
+              <div className="space-y-2.5">
+                {LAYER_GROUPS.map((group) => {
+                  const allOn = group.items.every((it) => layers[it.key]);
+                  return (
+                    <div
+                      key={group.title}
+                      className="rounded-lg border border-[var(--border-panel)] bg-[var(--bg-subtle)]/50 p-2.5"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => toggleGroupAll(group.items)}
+                        className="mb-1.5 flex w-full items-center justify-between text-left"
+                      >
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={`inline-block h-2.5 w-2.5 shrink-0 ${group.swatchClass}`}
+                          />
+                          <span className="text-[11px] font-semibold text-[var(--text-primary)]">
+                            {group.title}
+                          </span>
+                        </div>
+                        <span className="text-[10px] font-medium text-[var(--text-muted)]">
+                          {allOn ? "All On" : "Toggle All"}
+                        </span>
+                      </button>
+                      <div className="flex flex-wrap gap-1">
+                        {group.items.map((item) => (
+                          <button
+                            key={item.key}
+                            type="button"
+                            onClick={() => toggleLayer(item.key)}
+                            className={`rounded-full border px-2 py-0.5 text-[10px] font-medium transition-colors ${
+                              layers[item.key]
+                                ? "border-[var(--text-primary)] bg-[var(--text-primary)] text-[var(--bg-panel-solid)]"
+                                : "border-[var(--border-hairline)] text-[var(--text-muted)] hover:bg-[var(--bg-hover)]"
+                            }`}
+                          >
+                            {item.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {controlTab === "map" && (
+              <>
+                <div>
+                  <div className="mb-1.5 text-[10px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
+                    Basemap Style
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    {BASEMAP_OPTIONS.map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setBasemapMode(opt.id)}
+                        className={`rounded-full border px-2.5 py-0.5 text-[10px] font-medium transition-colors ${
+                          basemapMode === opt.id
+                            ? "border-[var(--text-primary)] bg-[var(--text-primary)] text-[var(--bg-panel-solid)]"
+                            : "border-[var(--border-hairline)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {SHADING_GROUPS.map((grp) => (
+                  <div key={grp.group} className="border-t border-[var(--border-panel)] pt-2.5">
+                    <div className="mb-1.5 text-[10px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
+                      {grp.group}
+                    </div>
+                    <div className="flex flex-wrap gap-1">
+                      {grp.items.map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setStateShading(opt.id)}
+                          className={`rounded-full border px-2 py-0.5 text-[10px] font-medium transition-colors ${
+                            stateShading === opt.id
+                              ? "border-[var(--text-primary)] bg-[var(--text-primary)] text-[var(--bg-panel-solid)]"
+                              : "border-[var(--border-hairline)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </>
+            )}
           </div>
         </div>
       )}
 
       {openPopover === "directory" && (
-        <div className="editorial-panel pointer-events-auto mb-2 w-[420px] max-w-[94vw] overflow-hidden rounded-xl">
+        <div className="editorial-panel pointer-events-auto mb-2 w-[450px] max-w-[94vw] overflow-hidden rounded-xl">
           <div className="flex items-center justify-between border-b border-[var(--border-panel)] px-3.5 py-2.5">
             <span className="text-xs font-semibold text-[var(--text-primary)]">
               Explore India Directory
             </span>
-            <button
-              type="button"
-              onClick={() => setOpenPopover(null)}
-              className="rounded p-1 text-[var(--text-muted)] hover:bg-[var(--bg-hover)]"
-              aria-label="Close explore directory"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
+            <div className="flex items-center gap-2">
+              <div className="relative">
+                <Search className="pointer-events-none absolute top-1/2 left-2 h-3 w-3 -translate-y-1/2 text-[var(--text-muted)]" />
+                <input
+                  type="text"
+                  value={dirQuery}
+                  onChange={(e) => setDirQuery(e.target.value)}
+                  placeholder="Quick filter..."
+                  className="w-32 rounded-full border border-[var(--border-panel)] bg-[var(--bg-subtle)] py-0.5 pr-2 pl-6 text-[11px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none sm:w-40"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => setOpenPopover(null)}
+                className="rounded p-1 text-[var(--text-muted)] hover:bg-[var(--bg-hover)]"
+                aria-label="Close explore directory"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
           </div>
 
-          <div className="flex gap-1 border-b border-[var(--border-panel)] bg-[var(--bg-subtle)] px-3 py-1.5">
+          <div className="flex flex-wrap gap-1 border-b border-[var(--border-panel)] bg-[var(--bg-subtle)] px-3 py-1.5">
             {(
               [
-                ["states", "States"],
-                ["industry", "Industry & Firms"],
-                ["education", "Universities"],
-                ["gateways", "Cities & Ports"],
+                ["states", "States (36)"],
+                ["industry", "Industry"],
+                ["education", "Education"],
+                ["gateways", "Ports & Cities"],
+                ["tourism", "Tourism (150)"],
               ] as Array<[DirectoryTab, string]>
             ).map(([id, label]) => (
               <button
@@ -375,86 +880,143 @@ export function BottomDockCapsule() {
           </div>
 
           {dirTab === "education" && (
-            <div className="flex items-center gap-1 border-b border-[var(--border-panel)] px-3 py-1.5">
-              {(
-                [
-                  ["all", "All"],
-                  ["iit", "IITs (23)"],
-                  ["iim", "IIMs (21)"],
-                  ["other", "IISc / BITS / NITs"],
-                ] as Array<[EduSubFilter, string]>
-              ).map(([fid, flabel]) => (
+            <div className="flex flex-wrap items-center gap-1 border-b border-[var(--border-panel)] px-3 py-1.5">
+              {EDU_SUBFILTER_OPTIONS.map((opt) => (
                 <button
-                  key={fid}
+                  key={opt.id}
                   type="button"
-                  onClick={() => setEduFilter(fid)}
+                  onClick={() => setEduSubFilter(opt.id)}
                   className={`rounded-full border px-2 py-0.5 text-[10px] font-medium transition-colors ${
-                    eduFilter === fid
+                    eduSubFilter === opt.id
                       ? "border-[var(--pillar-education)] bg-[var(--pillar-education)] text-white"
                       : "border-[var(--border-hairline)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
                   }`}
                 >
-                  {flabel}
+                  {opt.label}
                 </button>
               ))}
             </div>
           )}
 
-          <div className="thin-scroll max-h-[50vh] divide-y divide-[var(--border-panel)] overflow-y-auto">
-            {dirTab === "states"
-              ? Object.values(STATE_PROFILES).map((st) => {
-                  const firstNode = (nodesByStateCode.get(st.code) ?? [])[0];
-                  return (
-                    <button
-                      key={st.code}
-                      type="button"
-                      onClick={() => {
-                        setSelected({ kind: "state", id: st.code, name: st.name });
-                        if (firstNode) {
-                          flyTo({ lng: firstNode.lng, lat: firstNode.lat, zoom: 5.7, pitch: 22 });
-                        }
-                        setOpenPopover(null);
-                      }}
-                      className="flex w-full items-start justify-between gap-2 px-3.5 py-2 text-left transition-colors hover:bg-[var(--bg-hover)]"
-                    >
-                      <div className="min-w-0">
-                        <div className="text-xs font-semibold text-[var(--text-primary)]">
-                          {st.name}
-                        </div>
-                        <div className="truncate text-[11px] text-[var(--text-muted)]">
-                          {st.anchorCompanies.slice(0, 3).join(", ")}
-                        </div>
-                      </div>
-                      <span className="font-mono-tabular shrink-0 rounded border border-[var(--border-hairline)] px-1.5 py-0.5 text-[10px] text-[var(--text-muted)]">
-                        {st.code}
-                      </span>
-                    </button>
-                  );
-                })
-              : directoryNodes.map((node) => (
+          {dirTab === "tourism" && (
+            <div className="flex flex-wrap items-center gap-1 border-b border-[var(--border-panel)] px-3 py-1.5">
+              {TOURISM_SUBFILTER_OPTIONS.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setTourismSubFilter(opt.id)}
+                  className={`rounded-full border px-2 py-0.5 text-[10px] font-medium transition-colors ${
+                    tourismSubFilter === opt.id
+                      ? "border-amber-600 bg-amber-600 text-white"
+                      : "border-[var(--border-hairline)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div className="thin-scroll max-h-[48vh] divide-y divide-[var(--border-panel)] overflow-y-auto">
+            {dirTab === "states" &&
+              directoryStates.map((st) => {
+                const firstNode = (nodesByStateCode.get(st.code) ?? [])[0];
+                const macro = stateMacroByCode.get(st.code);
+                return (
                   <button
-                    key={node.id}
+                    key={st.code}
                     type="button"
                     onClick={() => {
-                      setSelected({ kind: "node", id: node.id });
-                      flyTo({ lng: node.lng, lat: node.lat, zoom: 6.4, pitch: 24 });
+                      setSelected({ kind: "state", id: st.code, name: st.name });
+                      if (firstNode) {
+                        flyTo({ lng: firstNode.lng, lat: firstNode.lat, zoom: 5.7, pitch: 22 });
+                      } else if (macro) {
+                        flyTo({
+                          lng: macro.centroid.lng,
+                          lat: macro.centroid.lat,
+                          zoom: 6.2,
+                          pitch: 22,
+                        });
+                      }
                       setOpenPopover(null);
                     }}
                     className="flex w-full items-start justify-between gap-2 px-3.5 py-2 text-left transition-colors hover:bg-[var(--bg-hover)]"
                   >
                     <div className="min-w-0">
-                      <div className="truncate text-xs font-semibold text-[var(--text-primary)]">
-                        {node.name}
+                      <div className="text-xs font-semibold text-[var(--text-primary)]">
+                        {st.name}
                       </div>
                       <div className="truncate text-[11px] text-[var(--text-muted)]">
-                        {node.anchorOrganizations?.slice(0, 3).join(", ") ?? node.regionLabel}
+                        {st.economicRole}
                       </div>
                     </div>
-                    <span className="font-mono-tabular shrink-0 text-[10px] text-[var(--text-muted)]">
-                      {node.stateCode}
-                    </span>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      {macro && (
+                        <span className="font-mono-tabular text-[10px] text-[var(--text-muted)]">
+                          ₹{macro.gsdp_lakh_cr.toFixed(1)}L Cr
+                        </span>
+                      )}
+                      <span className="font-mono-tabular rounded border border-[var(--border-hairline)] px-1.5 py-0.5 text-[10px] text-[var(--text-muted)]">
+                        {st.code}
+                      </span>
+                    </div>
                   </button>
-                ))}
+                );
+              })}
+
+            {dirTab === "tourism" &&
+              directoryTourism.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => {
+                    if (lens !== "tourism") setLens("tourism");
+                    setSelected({ kind: "tourism", id: t.id });
+                    flyTo({ lng: t.lng, lat: t.lat, zoom: 6.6, pitch: 24 });
+                    setOpenPopover(null);
+                  }}
+                  className="flex w-full items-start justify-between gap-2 px-3.5 py-2 text-left transition-colors hover:bg-[var(--bg-hover)]"
+                >
+                  <div className="min-w-0">
+                    <div className="truncate text-xs font-semibold text-[var(--text-primary)]">
+                      {t.name}
+                    </div>
+                    <div className="truncate text-[11px] text-[var(--text-muted)]">
+                      {t.circuitTag} · {t.districtOrRegion}
+                    </div>
+                  </div>
+                  <span className="shrink-0 text-[10px] text-[var(--text-muted)]">
+                    {t.stateName}
+                  </span>
+                </button>
+              ))}
+
+            {dirTab !== "states" &&
+              dirTab !== "tourism" &&
+              directoryNodes.map((node) => (
+                <button
+                  key={node.id}
+                  type="button"
+                  onClick={() => {
+                    setSelected({ kind: "node", id: node.id });
+                    flyTo({ lng: node.lng, lat: node.lat, zoom: 6.4, pitch: 24 });
+                    setOpenPopover(null);
+                  }}
+                  className="flex w-full items-start justify-between gap-2 px-3.5 py-2 text-left transition-colors hover:bg-[var(--bg-hover)]"
+                >
+                  <div className="min-w-0">
+                    <div className="truncate text-xs font-semibold text-[var(--text-primary)]">
+                      {node.name}
+                    </div>
+                    <div className="truncate text-[11px] text-[var(--text-muted)]">
+                      {node.anchorOrganizations?.slice(0, 3).join(", ") ?? node.regionLabel}
+                    </div>
+                  </div>
+                  <span className="font-mono-tabular shrink-0 text-[10px] text-[var(--text-muted)]">
+                    {node.stateCode}
+                  </span>
+                </button>
+              ))}
           </div>
         </div>
       )}
@@ -563,13 +1125,13 @@ export function BottomDockCapsule() {
               type="button"
               onClick={() => setOpenPopover(openPopover === "layers" ? null : "layers")}
               className={`flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
-                openPopover === "layers" || sectorFilter !== "all"
+                openPopover === "layers" || hasActiveFilter
                   ? "border-[var(--pillar-industry)] bg-[var(--pillar-industry)]/10 text-[var(--pillar-industry)]"
                   : "border-[var(--border-hairline)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
               }`}
             >
               <SlidersHorizontal className="h-3.5 w-3.5" />
-              <span>{sectorFilter === "all" ? "Layers" : "Filtered"}</span>
+              <span>{hasActiveFilter ? "Filtered" : "Layers & Filters"}</span>
             </button>
 
             <fieldset
@@ -588,10 +1150,8 @@ export function BottomDockCapsule() {
                   aria-pressed={flowMode === m.id}
                   className={`rounded-full px-2 py-0.5 text-[10px] font-medium transition-colors ${
                     flowMode === m.id
-                      ? m.id === "pulse"
-                        ? "bg-[var(--pillar-education)] text-white"
-                        : "bg-[var(--text-primary)] text-[var(--bg-panel-solid)]"
-                      : "text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
+                      ? "bg-[var(--text-primary)] text-[var(--bg-panel-solid)]"
+                      : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                   }`}
                 >
                   {m.label}
@@ -602,29 +1162,28 @@ export function BottomDockCapsule() {
             <button
               type="button"
               onClick={() => setTimelineEnabled(!timelineEnabled)}
-              aria-pressed={timelineEnabled}
               className={`flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
                 timelineEnabled
-                  ? "border-[var(--pillar-pipeline)] bg-[var(--pillar-pipeline)] text-white"
+                  ? "border-[var(--pillar-pipeline)] bg-[var(--pillar-pipeline)]/12 text-[var(--pillar-pipeline)]"
                   : "border-[var(--border-hairline)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
               }`}
-              title="Toggle Infrastructure Evolution Timeline (2005–2030)"
+              title="Toggle 2005–2030 infrastructure timeline"
             >
               <Clock className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Timeline</span>
+              <span className="hidden sm:inline">
+                {timelineEnabled ? `${timelineYear}` : "Timeline"}
+              </span>
             </button>
 
-            {sectorFilter !== "all" && (
-              <button
-                type="button"
-                onClick={() => setSectorFilter("all")}
-                className="inline-flex items-center gap-1 rounded-full bg-[var(--bg-hover)] px-2 py-1 text-[10px] font-medium text-[var(--text-primary)]"
-                title="Clear sector filter"
-              >
-                <Layers className="h-3 w-3" />
-                <span>Reset</span>
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => setOpenPopover(openPopover === "layers" ? null : "layers")}
+              className="hidden items-center gap-1 rounded-full border border-[var(--border-hairline)] px-2 py-1 text-[10px] text-[var(--text-muted)] hover:bg-[var(--bg-hover)] sm:inline-flex"
+              title="Open Map Style & Legend"
+              aria-label="Map style and legend"
+            >
+              <Layers className="h-3 w-3" />
+            </button>
           </div>
         </div>
       </div>

@@ -1,5 +1,6 @@
 import type { Layer } from "@deck.gl/core";
 import { MapLibreOverlay } from "@deck.gl/maplibre";
+import { Minus, Plus } from "lucide-react";
 import { Map as MapLibreMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -32,16 +33,21 @@ export function AtlasCanvas() {
   } | null>(null);
 
   const theme = useAtlasStore((s) => s.theme);
-  const prevThemeRef = useRef(theme);
+  const basemapMode = useAtlasStore((s) => s.basemapMode);
+  const lens = useAtlasStore((s) => s.lens);
+  const prevBasemapKeyRef = useRef(`${theme}:${basemapMode}`);
   const perspective = useAtlasStore((s) => s.perspective);
   const layers = useAtlasStore((s) => s.layers);
   const sectorFilter = useAtlasStore((s) => s.sectorFilter);
+  const eduSubFilter = useAtlasStore((s) => s.eduSubFilter);
+  const tourismSubFilter = useAtlasStore((s) => s.tourismSubFilter);
   const stateShading = useAtlasStore((s) => s.stateShading);
   const viewportZoom = useAtlasStore((s) => s.viewportZoom);
   const timelineEnabled = useAtlasStore((s) => s.timelineEnabled);
   const timelineYear = useAtlasStore((s) => s.timelineYear);
   const showCatalystHalos = useAtlasStore((s) => s.showCatalystHalos);
   const showModeledFlows = useAtlasStore((s) => s.showModeledFlows);
+  const showAllTiers = useAtlasStore((s) => s.showAllTiers);
   const flowMode = useAtlasStore((s) => s.flowMode);
   const selected = useAtlasStore((s) => s.selected);
   const hovered = useAtlasStore((s) => s.hovered);
@@ -51,6 +57,10 @@ export function AtlasCanvas() {
   const activeChapterIndex = useAtlasStore((s) => s.activeChapterIndex);
   const cameraTarget = useAtlasStore((s) => s.cameraTarget);
 
+  const showLanding = useAtlasStore((s) => s.showLanding);
+  const spatial3DOpen = useAtlasStore((s) => s.spatial3DOpen);
+  const setBasemapMode = useAtlasStore((s) => s.setBasemapMode);
+  const setShowAllTiers = useAtlasStore((s) => s.setShowAllTiers);
   const setSelected = useAtlasStore((s) => s.setSelected);
   const setHovered = useAtlasStore((s) => s.setHovered);
   const setViewportZoom = useAtlasStore((s) => s.setViewportZoom);
@@ -117,7 +127,7 @@ export function AtlasCanvas() {
 
     const map = new MapLibreMap({
       container: containerRef.current,
-      style: buildEditorialBasemapStyle(theme),
+      style: buildEditorialBasemapStyle(theme, basemapMode),
       center: [INDIA_DEFAULT_CAMERA.lng, INDIA_DEFAULT_CAMERA.lat],
       zoom: INDIA_DEFAULT_CAMERA.zoom,
       pitch: INDIA_DEFAULT_CAMERA.pitch,
@@ -161,13 +171,14 @@ export function AtlasCanvas() {
     };
   }, []);
 
-  // Switch ocean background only when theme changes
+  // Switch ocean background / ArcGIS raster basemap when theme or basemapMode changes
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || prevThemeRef.current === theme) return;
-    prevThemeRef.current = theme;
-    map.setStyle(buildEditorialBasemapStyle(theme));
-  }, [theme]);
+    const key = `${theme}:${basemapMode}`;
+    if (!map || prevBasemapKeyRef.current === key) return;
+    prevBasemapKeyRef.current = key;
+    map.setStyle(buildEditorialBasemapStyle(theme, basemapMode));
+  }, [theme, basemapMode]);
 
   // Synchronize Deck.gl base + economic layers
   useEffect(() => {
@@ -176,8 +187,12 @@ export function AtlasCanvas() {
 
     const builtLayers = buildAtlasLayers({
       theme,
+      basemapMode,
+      lens,
       layers,
       sectorFilter,
+      eduSubFilter,
+      tourismSubFilter,
       stateShading,
       flowMode,
       viewportZoom,
@@ -185,6 +200,7 @@ export function AtlasCanvas() {
       timelineYear,
       showCatalystHalos,
       showModeledFlows,
+      showAllTiers,
       selected,
       hovered,
       schematicHoveredNodeId,
@@ -209,8 +225,12 @@ export function AtlasCanvas() {
     overlay.setProps({ layers: builtLayers });
   }, [
     theme,
+    basemapMode,
+    lens,
     layers,
     sectorFilter,
+    eduSubFilter,
+    tourismSubFilter,
     stateShading,
     flowMode,
     viewportZoom,
@@ -218,6 +238,7 @@ export function AtlasCanvas() {
     timelineYear,
     showCatalystHalos,
     showModeledFlows,
+    showAllTiers,
     selected,
     hovered,
     schematicHoveredNodeId,
@@ -336,6 +357,83 @@ export function AtlasCanvas() {
             </div>
           </div>
         ))}
+
+      {perspective === "atlas" && !showLanding && !spatial3DOpen && (
+        <div className="pointer-events-none fixed top-20 left-3 z-20 hidden flex-col gap-1.5 sm:top-16 sm:left-4 md:flex">
+          {/* Quick 1-click Basemap Switch */}
+          <fieldset
+            className="editorial-panel pointer-events-auto inline-flex items-center rounded-full p-0.5"
+            aria-label="Basemap style"
+          >
+            {(
+              [
+                ["editorial", "Map"],
+                ["terrain", "Topo"],
+                ["satellite", "Sat"],
+              ] as const
+            ).map(([mode, label]) => (
+              <button
+                key={mode}
+                type="button"
+                onClick={() => setBasemapMode(mode)}
+                className={`rounded-full px-2.5 py-0.5 text-[10px] font-medium transition-colors ${
+                  basemapMode === mode
+                    ? "bg-[var(--text-primary)] text-[var(--bg-panel-solid)]"
+                    : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                }`}
+                title={`Switch to ${label} basemap`}
+              >
+                {label}
+              </button>
+            ))}
+          </fieldset>
+
+          {/* Zoom + Node Tier Control */}
+          <div className="editorial-panel pointer-events-auto inline-flex w-fit items-center gap-0.5 rounded-full px-1 py-0.5">
+            <button
+              type="button"
+              onClick={() => mapRef.current?.zoomOut({ duration: 240 })}
+              className="rounded-full p-1 text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+              aria-label="Zoom out"
+              title="Zoom out"
+            >
+              <Minus className="h-3 w-3" />
+            </button>
+            <button
+              type="button"
+              onClick={() => mapRef.current?.zoomIn({ duration: 240 })}
+              className="rounded-full p-1 text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+              aria-label="Zoom in"
+              title="Zoom in"
+            >
+              <Plus className="h-3 w-3" />
+            </button>
+            <span className="h-3.5 w-px bg-[var(--border-hairline)]" />
+            <button
+              type="button"
+              onClick={() => setShowAllTiers(!showAllTiers)}
+              className={`font-mono-tabular rounded-full px-2 py-0.5 text-[10px] font-medium transition-colors ${
+                showAllTiers
+                  ? "bg-[var(--pillar-industry)] text-white"
+                  : "text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+              }`}
+              title={
+                showAllTiers
+                  ? "Showing all 236 hubs at every zoom level (click for Auto-zoom tiers)"
+                  : "Auto-hiding secondary hubs at national zoom (click to show all 236 hubs)"
+              }
+            >
+              {showAllTiers
+                ? "All Hubs"
+                : viewportZoom < 5.15
+                  ? "Tier 1 · +Zoom"
+                  : viewportZoom < 7.2
+                    ? "Tier 1–2"
+                    : "All Tiers"}
+            </button>
+          </div>
+        </div>
+      )}
 
       {cursorTooltip && (
         <div

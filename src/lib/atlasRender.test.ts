@@ -43,12 +43,19 @@ const MOCK_ATLAS: SymbolAtlasResult = {
 };
 
 describe("Editorial basemap & Deck.gl layer builders", () => {
-  it("builds deduplicated FT light and Obsidian dark MapLibre styles", () => {
+  it("builds deduplicated FT light and Obsidian dark MapLibre styles, plus ArcGIS Terrain & Satellite", () => {
     const light = buildEditorialBasemapStyle("light");
     const dark = buildEditorialBasemapStyle("dark");
+    const terrain = buildEditorialBasemapStyle("light", "terrain");
+    const satellite = buildEditorialBasemapStyle("dark", "satellite");
     expect(light.glyphs).toBeUndefined();
     expect(dark.glyphs).toBeUndefined();
     expect(light.layers.map((l) => l.id)).toEqual(["ocean-background"]);
+    expect(terrain.layers.map((l) => l.id)).toEqual(["ocean-background", "arcgis-terrain-layer"]);
+    expect(satellite.layers.map((l) => l.id)).toEqual([
+      "ocean-background",
+      "arcgis-satellite-layer",
+    ]);
   });
 
   it("produces boundaries, rivers, semantic zoom layers, sector filters, and flow pulses cleanly", () => {
@@ -113,5 +120,28 @@ describe("Editorial basemap & Deck.gl layer builders", () => {
       0.35,
     );
     expect(pulse.id).toBe("economic-flow-pulses");
+
+    const tourismLayers = buildAtlasLayers({
+      theme: "light",
+      lens: "tourism",
+      layers: layersForLens("tourism"),
+      sectorFilter: "all",
+      tourismSubFilter: "shakti_peetha",
+      stateShading: "re_capacity_gw",
+      flowMode: "off",
+      viewportZoom: 4.3,
+      timelineEnabled: false,
+      timelineYear: 2025,
+      showCatalystHalos: false,
+      showModeledFlows: true,
+      selected: null,
+      hovered: null,
+      schematicHoveredNodeId: null,
+      boundaries: MOCK_BOUNDARIES,
+      symbolAtlas: MOCK_ATLAS,
+      onSelect: () => {},
+      onHover: () => {},
+    });
+    expect(tourismLayers.find((l) => l.id === "tourism-sites-points")).toBeDefined();
   });
 });
