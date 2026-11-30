@@ -371,4 +371,154 @@ export const RESOURCE_BELTS: ResourceBelt[] = [
       asOfYear: 2024,
     },
   },
+  {
+    id: "belt_konkan_orchard",
+    name: "Konkan Coastal Orchard & Spice Belt",
+    beltType: "horticulture",
+    commodities: ["Alphonso Mango", "Cashew", "Kokum", "Spices"],
+    states: ["Maharashtra"],
+    summary:
+      "Coastal orchard and cashew belt along Ratnagiri and Sindhudurg, linking GI-tagged Alphonso harvests toward Navi Mumbai Airport cargo and JNPT.",
+    keyOutputLabel: "240K MT high-value coastal fruit & cashew",
+    linkedNodeIds: ["agr_ratnagiri_orchard", "air_navi_mumbai", "port_jnpt"],
+    coordinates: [
+      [
+        [73.22, 17.78],
+        [73.65, 17.75],
+        [73.85, 16.15],
+        [73.5, 16.25],
+        [73.22, 17.78],
+      ],
+    ],
+    provenance: {
+      confidence: "sourced",
+      sourceIds: ["agri_des_nhb"],
+      asOfYear: 2025,
+    },
+  },
+  {
+    id: "belt_salem_cauvery",
+    name: "Salem–Cauvery Mineral & Agro Heartland",
+    beltType: "mineral_energy",
+    commodities: ["Turmeric", "Cauvery Paddy", "Magnesite", "Iron Ore"],
+    states: ["Tamil Nadu"],
+    summary:
+      "Balanced agro-mineral corridor uniting Erode turmeric and Cauvery basin agriculture with Salem magnesite/steel foundries and Hosur–Coimbatore engineering.",
+    keyOutputLabel: "2.4M MT mineral & agro base",
+    linkedNodeIds: ["agr_cauvery_agro", "ind_coimbatore_msme", "ind_hosur_ev"],
+    coordinates: [
+      [
+        [77.75, 12.02],
+        [78.75, 12.05],
+        [78.85, 10.95],
+        [77.6, 11.05],
+        [77.75, 12.02],
+      ],
+    ],
+    provenance: {
+      confidence: "sourced",
+      sourceIds: ["agri_des_nhb", "ibm_minerals"],
+      asOfYear: 2025,
+    },
+  },
+  {
+    id: "belt_kashmir_temperate",
+    name: "Kashmir Valley Temperate Apple & Saffron Belt",
+    beltType: "horticulture",
+    commodities: ["Kashmir Apple", "Pampore Saffron (GI)", "Walnuts", "Cherries"],
+    states: ["Jammu & Kashmir"],
+    summary:
+      "India's premier temperate fruit and saffron basin accounting for over three-quarters of national apple output and linked to northern cold-chain corridors.",
+    keyOutputLabel: "2.1M MT temperate fruit · 75%+ India apples",
+    linkedNodeIds: ["agr_kashmir_horticulture", "ind_ludhiana_textile"],
+    coordinates: [
+      [
+        [74.15, 34.45],
+        [75.5, 34.4],
+        [75.45, 33.45],
+        [74.2, 33.5],
+        [74.15, 34.45],
+      ],
+    ],
+    provenance: {
+      confidence: "sourced",
+      sourceIds: ["agri_des_nhb"],
+      asOfYear: 2025,
+    },
+  },
+  {
+    id: "belt_mithila_litchi",
+    name: "Mithila–Gandak Makhana & Litchi Basin",
+    beltType: "horticulture",
+    commodities: ["Mithila Makhana (GI)", "Shahi Litchi (GI)", "Maize", "Mango"],
+    states: ["Bihar"],
+    summary:
+      "High-value specialty aquatic-horticulture bowl producing 85%+ of India's Makhana and Shahi Litchi, anchoring emerging cold-chain and food-processing parks.",
+    keyOutputLabel: "480K MT specialty agro · 85%+ India Makhana",
+    linkedNodeIds: ["agr_muzaffarpur_litchi", "log_varanasi_nw1"],
+    coordinates: [
+      [
+        [84.7, 26.62],
+        [86.45, 26.38],
+        [86.6, 25.65],
+        [84.75, 25.65],
+        [84.7, 26.62],
+      ],
+    ],
+    provenance: {
+      confidence: "sourced",
+      sourceIds: ["agri_des_nhb"],
+      asOfYear: 2025,
+    },
+  },
+  {
+    id: "belt_malwa_soy_pulses",
+    name: "Malwa Soybean, Pulses & Agro Basin",
+    beltType: "crop_grain",
+    commodities: ["Soyabean", "Chickpea & Tur Pulses", "Durum Wheat", "Maize"],
+    states: ["Madhya Pradesh"],
+    summary:
+      "Central India's primary protein-pulse and oilseed bowl feeding Pithampur food-processing parks and the Delhi–Mumbai Expressway.",
+    keyOutputLabel: "6.8M MT oilseed & pulses (#1 India Pulses)",
+    linkedNodeIds: ["res_malwa_pulses_soya", "ind_indore_pithampur", "ind_pithampur_indore"],
+    coordinates: [
+      [
+        [74.95, 23.95],
+        [76.9, 24.0],
+        [76.8, 22.15],
+        [74.85, 22.25],
+        [74.95, 23.95],
+      ],
+    ],
+    provenance: {
+      confidence: "sourced",
+      sourceIds: ["economic_survey_2025_26", "agri_des_nhb"],
+      asOfYear: 2025,
+    },
+  },
+  {
+    id: "belt_thar_solar_petrochem",
+    name: "Thar Utility Solar, Gypsum & Petrochem Basin",
+    beltType: "mineral_energy",
+    commodities: ["Utility Solar (Bhadla)", "Barmer Crude", "Gypsum", "Cumin & Guar"],
+    states: ["Rajasthan"],
+    summary:
+      "Arid clean-energy, hydrocarbon, and arid-spice powerhouse hosting ultra-mega solar parks, Pachpadra refinery-petrochem, and cumin/guar cultivation.",
+    keyOutputLabel: "18+ GW solar + 9 MMTPA Pachpadra refinery",
+    linkedNodeIds: ["ind_barmer_petrochem", "port_mundra"],
+    coordinates: [
+      [
+        [70.45, 27.62],
+        [73.1, 27.55],
+        [72.95, 25.32],
+        [71.05, 25.45],
+        [70.45, 27.62],
+      ],
+    ],
+    provenance: {
+      confidence: "sourced",
+      sourceIds: ["ibm_minerals", "pib_infra"],
+      asOfYear: 2025,
+    },
+  },
 ];
