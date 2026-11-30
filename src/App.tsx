@@ -1,7 +1,6 @@
 import { lazy, Suspense, useEffect } from "react";
 import { BottomDockCapsule } from "@/components/hud/BottomDockCapsule";
 import { CompareTray } from "@/components/hud/CompareTray";
-import { LandingOverlay } from "@/components/hud/LandingOverlay";
 import { TopCommandPill } from "@/components/hud/TopCommandPill";
 import { AtlasCanvas } from "@/components/map/AtlasCanvas";
 import { MapErrorBoundary } from "@/components/map/MapErrorBoundary";
@@ -33,7 +32,6 @@ export function App() {
   const activeStoryId = useAtlasStore((s) => s.activeStoryId);
   const activeChapterIndex = useAtlasStore((s) => s.activeChapterIndex);
   const selected = useAtlasStore((s) => s.selected);
-  const showLanding = useAtlasStore((s) => s.showLanding);
   const showMethodology = useAtlasStore((s) => s.showMethodology);
   const analyticsOpen = useAtlasStore((s) => s.analyticsOpen);
   const spatial3DOpen = useAtlasStore((s) => s.spatial3DOpen);
@@ -63,7 +61,6 @@ export function App() {
     activeStoryId,
     activeChapterIndex,
     selected,
-    showLanding,
   ]);
 
   return (
@@ -74,7 +71,6 @@ export function App() {
       <TopCommandPill />
       <BottomDockCapsule />
       <CompareTray />
-      <LandingOverlay />
 
       <Suspense fallback={null}>
         {selected && perspective === "atlas" && <DossierDrawer />}

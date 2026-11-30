@@ -1,7 +1,8 @@
 import type { Layer } from "@deck.gl/core";
 import { MapLibreOverlay } from "@deck.gl/maplibre";
 import { Minus, Plus } from "lucide-react";
-import { Map as MapLibreMap } from "maplibre-gl";
+import { Map as MapLibreMap, setWorkerUrl } from "maplibre-gl";
+import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { buildEditorialBasemapStyle } from "@/components/map/basemapStyle";
@@ -19,6 +20,9 @@ import {
 } from "@/lib/boundaryConfig";
 import { getBriefBundle } from "@/lib/graphIndex";
 import { INDIA_DEFAULT_CAMERA, useAtlasStore } from "@/lib/store";
+
+// MapLibre v6 cannot discover its worker after Vite bundles the library.
+setWorkerUrl(maplibreWorkerUrl);
 
 export function AtlasCanvas() {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -56,8 +60,6 @@ export function AtlasCanvas() {
   const activeStoryId = useAtlasStore((s) => s.activeStoryId);
   const activeChapterIndex = useAtlasStore((s) => s.activeChapterIndex);
   const cameraTarget = useAtlasStore((s) => s.cameraTarget);
-
-  const showLanding = useAtlasStore((s) => s.showLanding);
   const spatial3DOpen = useAtlasStore((s) => s.spatial3DOpen);
   const setBasemapMode = useAtlasStore((s) => s.setBasemapMode);
   const setShowAllTiers = useAtlasStore((s) => s.setShowAllTiers);
@@ -358,7 +360,7 @@ export function AtlasCanvas() {
           </div>
         ))}
 
-      {perspective === "atlas" && !showLanding && !spatial3DOpen && (
+      {perspective === "atlas" && !spatial3DOpen && (
         <div className="pointer-events-none fixed top-20 left-3 z-20 hidden flex-col gap-1.5 sm:top-16 sm:left-4 md:flex">
           {/* Quick 1-click Basemap Switch */}
           <fieldset

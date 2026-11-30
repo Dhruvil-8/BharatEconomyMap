@@ -44,7 +44,7 @@ export function StoryEngine() {
     chapterRefs.current[clamped]?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   };
 
-  const exploreInAtlas = () => {
+  const exploreOnMap = () => {
     setPerspective("atlas");
   };
 
@@ -139,7 +139,7 @@ export function StoryEngine() {
         </div>
       </div>
 
-      {/* Bottom Step Navigation & Unlock in Atlas */}
+      {/* Bottom Step Navigation & Unlock on Map */}
       <div className="flex items-center justify-between gap-2 border-t border-[var(--border-panel)] px-3.5 py-2.5">
         <div className="flex items-center gap-1">
           <button
@@ -178,11 +178,11 @@ export function StoryEngine() {
           )}
           <button
             type="button"
-            onClick={exploreInAtlas}
+            onClick={exploreOnMap}
             className="inline-flex items-center gap-1.5 rounded bg-[var(--text-primary)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--bg-panel-solid)] hover:opacity-90"
           >
             <Compass className="h-3.5 w-3.5" />
-            <span>Explore in Atlas</span>
+            <span>Explore on Map</span>
             <ArrowRight className="h-3 w-3" />
           </button>
         </div>

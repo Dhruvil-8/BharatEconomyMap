@@ -69,7 +69,7 @@ describe("India Spatial Flow Atlas graph integrity", () => {
     expect(stateMatches.length).toBe(1);
   });
 
-  it("configures lens presets cleanly and computes deterministic landing insight", () => {
+  it("configures lens presets cleanly and computes a deterministic headline insight", () => {
     const eduLayers = layersForLens("education_talent");
     expect(eduLayers.educationInstitutes).toBe(true);
     expect(eduLayers.flowTalentToCluster).toBe(true);
@@ -149,7 +149,6 @@ describe("India Spatial Flow Atlas graph integrity", () => {
     const after = useAtlasStore.getState();
     expect(after.perspective).toBe("atlas");
     expect(after.stateShading).toBe("standard");
-    expect(after.showLanding).toBe(true);
     expect(after.compareNodeIds.length).toBe(0);
 
     const isolatedNodes = ECONOMIC_NODES.filter(

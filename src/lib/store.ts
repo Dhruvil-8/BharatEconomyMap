@@ -217,7 +217,6 @@ interface AtlasStore {
   activeBriefId: string;
   activeStoryId: string;
   activeChapterIndex: number;
-  showLanding: boolean;
   showMethodology: boolean;
   analyticsOpen: boolean;
   spatial3DOpen: boolean;
@@ -252,8 +251,6 @@ interface AtlasStore {
   setCompareMatrixOpen: (open: boolean) => void;
   clearCompare: () => void;
   setStoryChapter: (storyId: string, chapterIndex: number) => void;
-  dismissLanding: () => void;
-  beginStoriesFromLanding: () => void;
   setShowMethodology: (show: boolean) => void;
   setAnalyticsOpen: (open: boolean) => void;
   setSpatial3DOpen: (open: boolean) => void;
@@ -296,7 +293,6 @@ export const useAtlasStore = create<AtlasStore>((set) => ({
   activeBriefId: "brief_chennai_hosur_corridor",
   activeStoryId: "story_resource_to_port",
   activeChapterIndex: 0,
-  showLanding: true,
   showMethodology: false,
   analyticsOpen: false,
   spatial3DOpen: false,
@@ -325,7 +321,6 @@ export const useAtlasStore = create<AtlasStore>((set) => ({
   setPerspective: (perspective) =>
     set((s) => ({
       perspective,
-      showLanding: false,
       selected: perspective === "atlas" ? s.selected : null,
     })),
 
@@ -333,7 +328,6 @@ export const useAtlasStore = create<AtlasStore>((set) => ({
     set({
       perspective: "briefs",
       activeBriefId: briefId,
-      showLanding: false,
       selected: null,
       compareMatrixOpen: false,
     }),
@@ -400,7 +394,7 @@ export const useAtlasStore = create<AtlasStore>((set) => ({
       layers: { ...ALL_LAYERS_ON },
     }),
 
-  setSelected: (selected) => set({ selected, showLanding: false }),
+  setSelected: (selected) => set({ selected }),
   setHovered: (hovered) => set({ hovered }),
   setSchematicHoveredNodeId: (schematicHoveredNodeId) => set({ schematicHoveredNodeId }),
 
@@ -421,18 +415,7 @@ export const useAtlasStore = create<AtlasStore>((set) => ({
   setCompareMatrixOpen: (compareMatrixOpen) => set({ compareMatrixOpen }),
 
   setStoryChapter: (activeStoryId, activeChapterIndex) =>
-    set({ activeStoryId, activeChapterIndex, showLanding: false }),
-
-  dismissLanding: () => set({ showLanding: false }),
-
-  beginStoriesFromLanding: () =>
-    set({
-      showLanding: false,
-      perspective: "stories",
-      activeStoryId: "story_resource_to_port",
-      activeChapterIndex: 0,
-      selected: null,
-    }),
+    set({ activeStoryId, activeChapterIndex }),
 
   setShowMethodology: (showMethodology) => set({ showMethodology }),
   setAnalyticsOpen: (analyticsOpen) => set({ analyticsOpen }),
@@ -483,7 +466,6 @@ export const useAtlasStore = create<AtlasStore>((set) => ({
       activeBriefId: "brief_chennai_hosur_corridor",
       activeStoryId: "story_resource_to_port",
       activeChapterIndex: 0,
-      showLanding: true,
       showMethodology: false,
       analyticsOpen: false,
       spatial3DOpen: false,

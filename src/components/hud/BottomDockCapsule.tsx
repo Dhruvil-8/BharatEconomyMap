@@ -244,7 +244,6 @@ const FLOW_MODES: Array<{ id: FlowDisplayMode; label: string }> = [
 
 export function BottomDockCapsule() {
   const perspective = useAtlasStore((s) => s.perspective);
-  const showLanding = useAtlasStore((s) => s.showLanding);
   const lens = useAtlasStore((s) => s.lens);
   const basemapMode = useAtlasStore((s) => s.basemapMode);
   const sectorFilter = useAtlasStore((s) => s.sectorFilter);
@@ -347,7 +346,7 @@ export function BottomDockCapsule() {
       .sort((a, b) => a.name.localeCompare(b.name));
   }, [dirQuery]);
 
-  if (perspective !== "atlas" || showLanding) return null;
+  if (perspective !== "atlas") return null;
 
   const activeCorridors = INFRA_CORRIDORS.filter(
     (c) => c.commissionedYear === null || c.commissionedYear <= timelineYear,

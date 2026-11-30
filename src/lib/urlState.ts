@@ -170,16 +170,11 @@ export function hydrateStateFromUrl() {
       store.setSelected({ kind: "state", id, name: STATE_PROFILES[id]?.name ?? id });
     }
   }
-
-  if ([...params.keys()].length > 0) {
-    store.dismissLanding();
-  }
 }
 
 export function syncUrlFromState() {
   if (typeof window === "undefined") return;
   const s = useAtlasStore.getState();
-  if (s.showLanding) return;
 
   const params = new URLSearchParams();
   params.set("view", s.perspective);

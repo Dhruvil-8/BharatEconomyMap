@@ -71,7 +71,7 @@ export function TopCommandPill() {
         <div
           className="flex items-center rounded-full border border-[var(--border-panel)] bg-[var(--bg-subtle)] p-0.5"
           role="tablist"
-          aria-label="Atlas perspective"
+          aria-label="Map perspective"
         >
           <button
             type="button"
@@ -84,7 +84,7 @@ export function TopCommandPill() {
                 : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
             }`}
           >
-            Atlas
+            Map
           </button>
           <button
             type="button"
