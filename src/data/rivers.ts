@@ -1,8 +1,6 @@
-export interface RiverLine {
-  id: string;
-  name: string;
-  coordinates: [number, number][];
-}
+import type { RiverLine } from "@/lib/schemas";
+
+export type { RiverLine } from "@/lib/schemas";
 
 export const MAJOR_RIVERS: RiverLine[] = [
   {

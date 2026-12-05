@@ -3,6 +3,7 @@ import {
   Box,
   Check,
   FileText,
+  FlaskConical,
   GitCompare,
   Info,
   Moon,
@@ -27,6 +28,7 @@ export function TopCommandPill() {
   const toggleTheme = useAtlasStore((s) => s.toggleTheme);
   const setShowMethodology = useAtlasStore((s) => s.setShowMethodology);
   const setAnalyticsOpen = useAtlasStore((s) => s.setAnalyticsOpen);
+  const setResearchOpen = useAtlasStore((s) => s.setResearchOpen);
   const setSpatial3DOpen = useAtlasStore((s) => s.setSpatial3DOpen);
   const resetView = useAtlasStore((s) => s.resetView);
   const resetToDefault = useAtlasStore((s) => s.resetToDefault);
@@ -159,6 +161,15 @@ export function TopCommandPill() {
             title="National Analytics & CSV Table"
           >
             <Table2 className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setResearchOpen(true)}
+            className="rounded-full p-1.5 text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+            aria-label="Open analyst workbench for correlations and indices"
+            title="Analyst Workbench · Correlations & Indices"
+          >
+            <FlaskConical className="h-3.5 w-3.5" />
           </button>
           <button
             type="button"

@@ -32,6 +32,8 @@ export function CommandSearch() {
           setSearchOpen(false);
         } else if (st.analyticsOpen) {
           st.setAnalyticsOpen(false);
+        } else if (st.researchOpen) {
+          st.setResearchOpen(false);
         } else if (st.compareMatrixOpen) {
           st.setCompareMatrixOpen(false);
         } else if (st.showMethodology) {

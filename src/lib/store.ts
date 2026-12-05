@@ -4,6 +4,8 @@ import type {
   BasemapMode,
   EduSubFilter,
   FlowDisplayMode,
+  FlowDomainFilter,
+  FlowScope,
   LayerState,
   LensPreset,
   Perspective,
@@ -34,10 +36,22 @@ const TOURISM_SUB_ALL = {
   tourismShaktiPeethas: true,
 } as const;
 
+/** Pilgrimage and heritage pins are opt-in, never part of the default atlas. */
+const TOURISM_SUB_OFF = {
+  tourismCulturalRoyal: false,
+  tourismAyurvedaWellness: false,
+  tourismUnesco: false,
+  tourismTreksNature: false,
+  tourismJyotirlingas: false,
+  tourismCharDham: false,
+  tourismScriptural: false,
+  tourismShaktiPeethas: false,
+} as const;
+
 export const ALL_LAYERS_ON: LayerState = {
   resourceBelts: true,
-  tourismCircuits: true,
-  ...TOURISM_SUB_ALL,
+  tourismCircuits: false,
+  ...TOURISM_SUB_OFF,
   resourceHubs: true,
   industryClusters: true,
   itGccHubs: true,
@@ -209,6 +223,10 @@ interface AtlasStore {
   showModeledFlows: boolean;
   showAllTiers: boolean;
   flowMode: FlowDisplayMode;
+  flowScope: FlowScope;
+  flowDomain: FlowDomainFilter;
+  flowTopN: number;
+  researchOpen: boolean;
   selected: SelectedEntity | null;
   hovered: SelectedEntity | null;
   schematicHoveredNodeId: string | null;
@@ -223,6 +241,7 @@ interface AtlasStore {
   searchOpen: boolean;
   viewportZoom: number;
   cameraTarget: CameraTarget | null;
+  camera: Omit<CameraTarget, "nonce">;
 
   setTheme: (theme: ThemeMode) => void;
   toggleTheme: () => void;
@@ -241,6 +260,10 @@ interface AtlasStore {
   setShowModeledFlows: (show: boolean) => void;
   setShowAllTiers: (show: boolean) => void;
   setFlowMode: (mode: FlowDisplayMode) => void;
+  setFlowScope: (scope: FlowScope) => void;
+  setFlowDomain: (domain: FlowDomainFilter) => void;
+  setFlowTopN: (count: number) => void;
+  setResearchOpen: (open: boolean) => void;
   setLayers: (layers: Partial<LayerState>) => void;
   resetLayersAndFilters: () => void;
   setSelected: (selected: SelectedEntity | null) => void;
@@ -256,6 +279,7 @@ interface AtlasStore {
   setSpatial3DOpen: (open: boolean) => void;
   setSearchOpen: (open: boolean) => void;
   setViewportZoom: (zoom: number) => void;
+  setCamera: (camera: Omit<CameraTarget, "nonce">) => void;
   flyTo: (target: Omit<CameraTarget, "nonce">) => void;
   resetView: () => void;
   resetToDefault: () => void;
@@ -271,7 +295,7 @@ export const INDIA_DEFAULT_CAMERA = {
 
 export const useAtlasStore = create<AtlasStore>((set) => ({
   theme: "light",
-  basemapMode: "editorial",
+  basemapMode: "terrain",
   perspective: "atlas",
   lens: "all",
   sectorFilter: "all",
@@ -285,6 +309,10 @@ export const useAtlasStore = create<AtlasStore>((set) => ({
   showModeledFlows: true,
   showAllTiers: false,
   flowMode: "static",
+  flowScope: "selected",
+  flowDomain: "all",
+  flowTopN: 15,
+  researchOpen: false,
   selected: null,
   hovered: null,
   schematicHoveredNodeId: null,
@@ -299,6 +327,7 @@ export const useAtlasStore = create<AtlasStore>((set) => ({
   searchOpen: false,
   viewportZoom: INDIA_DEFAULT_CAMERA.zoom,
   cameraTarget: null,
+  camera: { ...INDIA_DEFAULT_CAMERA },
 
   setTheme: (theme) => {
     if (typeof document !== "undefined") {
@@ -378,6 +407,10 @@ export const useAtlasStore = create<AtlasStore>((set) => ({
   setShowModeledFlows: (showModeledFlows) => set({ showModeledFlows }),
   setShowAllTiers: (showAllTiers) => set({ showAllTiers }),
   setFlowMode: (flowMode) => set({ flowMode }),
+  setFlowScope: (flowScope) => set({ flowScope }),
+  setFlowDomain: (flowDomain) => set({ flowDomain }),
+  setFlowTopN: (flowTopN) => set({ flowTopN: Math.max(1, Math.min(50, flowTopN)) }),
+  setResearchOpen: (researchOpen) => set({ researchOpen }),
   setLayers: (partial) =>
     set((s) => ({
       layers: { ...s.layers, ...partial },
@@ -389,8 +422,11 @@ export const useAtlasStore = create<AtlasStore>((set) => ({
       eduSubFilter: "all",
       tourismSubFilter: "all",
       stateShading: "standard",
-      basemapMode: "editorial",
+      basemapMode: "terrain",
       showAllTiers: false,
+      flowScope: "selected",
+      flowDomain: "all",
+      flowTopN: 15,
       layers: { ...ALL_LAYERS_ON },
     }),
 
@@ -422,6 +458,7 @@ export const useAtlasStore = create<AtlasStore>((set) => ({
   setSpatial3DOpen: (spatial3DOpen) => set({ spatial3DOpen }),
   setSearchOpen: (searchOpen) => set({ searchOpen }),
   setViewportZoom: (viewportZoom) => set({ viewportZoom }),
+  setCamera: (camera) => set({ camera }),
 
   flyTo: (target) =>
     set({
@@ -432,6 +469,7 @@ export const useAtlasStore = create<AtlasStore>((set) => ({
     set({
       selected: null,
       sectorFilter: "all",
+      camera: { ...INDIA_DEFAULT_CAMERA },
       cameraTarget: { ...INDIA_DEFAULT_CAMERA, nonce: Date.now() + Math.random() },
     }),
 
@@ -444,7 +482,7 @@ export const useAtlasStore = create<AtlasStore>((set) => ({
     }
     set({
       theme: "light",
-      basemapMode: "editorial",
+      basemapMode: "terrain",
       perspective: "atlas",
       lens: "all",
       sectorFilter: "all",
@@ -458,6 +496,10 @@ export const useAtlasStore = create<AtlasStore>((set) => ({
       showModeledFlows: true,
       showAllTiers: false,
       flowMode: "static",
+      flowScope: "selected",
+      flowDomain: "all",
+      flowTopN: 15,
+      researchOpen: false,
       selected: null,
       hovered: null,
       schematicHoveredNodeId: null,
@@ -471,6 +513,7 @@ export const useAtlasStore = create<AtlasStore>((set) => ({
       spatial3DOpen: false,
       searchOpen: false,
       viewportZoom: INDIA_DEFAULT_CAMERA.zoom,
+      camera: { ...INDIA_DEFAULT_CAMERA },
       cameraTarget: { ...INDIA_DEFAULT_CAMERA, nonce: Date.now() + Math.random() },
     });
   },

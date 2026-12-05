@@ -11,21 +11,23 @@ import type {
   BasemapMode,
   EduSubFilter,
   FlowDisplayMode,
+  FlowDomainFilter,
+  FlowScope,
   LayerState,
   LensPreset,
   SectorGroup,
-  StateShadingMode,
   TourismSubFilter,
 } from "@/lib/schemas";
 import { ALL_LAYERS_ON, useAtlasStore } from "@/lib/store";
+import { rampCss, SHADING_GROUPS } from "@/lib/visualTokens";
 
 const LENS_OPTIONS: Array<{ id: LensPreset; label: string }> = [
-  { id: "all", label: "All Flows" },
+  { id: "all", label: "Overview" },
   { id: "resources", label: "Resources & Agri" },
   { id: "industry_freight", label: "Industry" },
+  { id: "infra_evolution", label: "Infra" },
   { id: "education_talent", label: "Education & Talent" },
   { id: "tourism", label: "Tourism & Heritage" },
-  { id: "infra_evolution", label: "Infra" },
 ];
 
 const SECTOR_OPTIONS: Array<{ id: SectorGroup; label: string; short: string }> = [
@@ -136,104 +138,6 @@ const TOURISM_SUBFILTER_OPTIONS: Array<{ id: TourismSubFilter; label: string }> 
   { id: "shakti_peetha", label: "51 Shakti Peethas" },
 ];
 
-const SHADING_GROUPS: Array<{
-  group: string;
-  items: Array<{
-    id: StateShadingMode;
-    label: string;
-    legend: string;
-    ramp?: [string, string, string, string];
-  }>;
-}> = [
-  {
-    group: "Economy & Trade",
-    items: [
-      { id: "standard", label: "Standard", legend: "" },
-      {
-        id: "value_engine",
-        label: "Economic Engine",
-        legend: "Industrial & Innovation Archetypes",
-      },
-      {
-        id: "gdp_share",
-        label: "GDP Share",
-        legend: "FY25 GSDP Share (MH 13.7% → WB 5.7%)",
-        ramp: ["#F8DACC", "#F1C2B2", "#E5A698", "#C87364"],
-      },
-      {
-        id: "merch_exports",
-        label: "Merch Exports",
-        legend: "Merchandise Exports Share (GJ 27.5% → UP 4.5%)",
-        ramp: ["#F8D6B6", "#EEB686", "#DE925C", "#B86028"],
-      },
-      {
-        id: "credit_cdr",
-        label: "Bank Credit (CDR)",
-        legend: "RBI Credit-to-Deposit Ratio (AP 151%, TN 115% vs JH 39%)",
-        ramp: ["#EECCB4", "#D0E2D6", "#A4D4B8", "#76BC98"],
-      },
-      {
-        id: "it_exports",
-        label: "IT Exports",
-        legend: "STPI IT/ITeS Exports (KA 45.2%, MH 21%, TG 18%)",
-        ramp: ["#D4EAEC", "#AEDADE", "#86C6CC", "#4C9BA4"],
-      },
-    ],
-  },
-  {
-    group: "Workforce, MSMEs & Tourism",
-    items: [
-      {
-        id: "iti_density",
-        label: "ITI Workforce",
-        legend: "MSDE/DGT ITI Seats (UP 4.22L, MH 1.87L, BR 1.67L)",
-        ramp: ["#E4EAF5", "#CEDAF2", "#B0C4EC", "#8EA8E0"],
-      },
-      {
-        id: "sfurti_clusters",
-        label: "MSME SFURTI",
-        legend: "Functional Artisan Clusters (UP 43, OD 40, MP 36)",
-        ramp: ["#E4F0E6", "#D0E6D4", "#AED4B6", "#84BA92"],
-      },
-      {
-        id: "tourism_visits",
-        label: "Tourism Visits",
-        legend: "Domestic & Foreign Tourist Visits (UP 647M, MH #1 FTV)",
-        ramp: ["#FAE4CD", "#F5D0AE", "#ECB68A", "#E09A66"],
-      },
-    ],
-  },
-  {
-    group: "Clean Energy, Stress & 2030 (36 States)",
-    items: [
-      {
-        id: "re_capacity_gw",
-        label: "RE Capacity (GW)",
-        legend: "MNRE Renewable & Hydro Capacity (RJ 35.4 GW, GJ 34.9 GW)",
-        ramp: ["#E4F0E8", "#C4E4D0", "#98D0B0", "#68B88E"],
-      },
-      {
-        id: "water_stress",
-        label: "Water Stress",
-        legend: "CGWB / NITI Water Stress Index (0–100)",
-        ramp: ["#E0ECE2", "#F6D4B8", "#EEB092", "#E0867C"],
-      },
-      {
-        id: "cold_deficit",
-        label: "Cold-Chain Deficit",
-        legend: "NCCD Cold-Storage Demand Deficit (%)",
-        ramp: ["#E4EEE4", "#F6D8C2", "#F0BCA2", "#E49884"],
-      },
-      {
-        id: "connectivity_2030",
-        label: "2030 Connectivity",
-        legend: "Projected 2030 Corridor Readiness Score (0–100)",
-        ramp: ["#E6ECF4", "#CEDEF2", "#AEC8EC", "#88AEE0"],
-      },
-    ],
-  },
-];
-
 const ALL_SHADING_ITEMS = SHADING_GROUPS.flatMap((g) => g.items);
 
 const FLOW_MODES: Array<{ id: FlowDisplayMode; label: string }> = [
@@ -242,8 +146,26 @@ const FLOW_MODES: Array<{ id: FlowDisplayMode; label: string }> = [
   { id: "pulse", label: "Pulse" },
 ];
 
+const FLOW_SCOPES: Array<{ id: FlowScope; label: string; title: string }> = [
+  {
+    id: "selected",
+    label: "Inspect",
+    title: "Only relationships of the entity you are inspecting",
+  },
+  { id: "explore", label: "Overview", title: "Show the strongest flows across India" },
+];
+
+const FLOW_DOMAINS: Array<{ id: FlowDomainFilter; label: string }> = [
+  { id: "all", label: "All" },
+  { id: "resource_to_industry", label: "Inputs" },
+  { id: "goods_to_gateway", label: "Freight" },
+  { id: "talent_to_cluster", label: "Talent" },
+  { id: "capital_hq_link", label: "Capital" },
+];
+
 export function BottomDockCapsule() {
   const perspective = useAtlasStore((s) => s.perspective);
+  const theme = useAtlasStore((s) => s.theme);
   const lens = useAtlasStore((s) => s.lens);
   const basemapMode = useAtlasStore((s) => s.basemapMode);
   const sectorFilter = useAtlasStore((s) => s.sectorFilter);
@@ -257,6 +179,9 @@ export function BottomDockCapsule() {
   const showModeledFlows = useAtlasStore((s) => s.showModeledFlows);
   const showAllTiers = useAtlasStore((s) => s.showAllTiers);
   const flowMode = useAtlasStore((s) => s.flowMode);
+  const flowScope = useAtlasStore((s) => s.flowScope);
+  const flowDomain = useAtlasStore((s) => s.flowDomain);
+  const flowTopN = useAtlasStore((s) => s.flowTopN);
   const selected = useAtlasStore((s) => s.selected);
 
   const setLens = useAtlasStore((s) => s.setLens);
@@ -274,6 +199,9 @@ export function BottomDockCapsule() {
   const setShowModeledFlows = useAtlasStore((s) => s.setShowModeledFlows);
   const setShowAllTiers = useAtlasStore((s) => s.setShowAllTiers);
   const setFlowMode = useAtlasStore((s) => s.setFlowMode);
+  const setFlowScope = useAtlasStore((s) => s.setFlowScope);
+  const setFlowDomain = useAtlasStore((s) => s.setFlowDomain);
+  const setFlowTopN = useAtlasStore((s) => s.setFlowTopN);
   const setSelected = useAtlasStore((s) => s.setSelected);
   const flyTo = useAtlasStore((s) => s.flyTo);
 
@@ -455,7 +383,7 @@ export function BottomDockCapsule() {
               onClick={() => setShowAllTiers(false)}
               className="inline-flex items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2 py-0.5 font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
             >
-              <span>All 236 Hubs</span>
+              <span>All {ECONOMIC_NODES.length} Hubs</span>
               <X className="h-2.5 w-2.5 text-[var(--text-muted)]" />
             </button>
           )}
@@ -543,10 +471,10 @@ export function BottomDockCapsule() {
         <div className="editorial-panel pointer-events-auto mb-1.5 flex max-w-[95vw] flex-wrap items-center justify-center gap-3 rounded-full px-3 py-1 text-[10px] font-medium text-[var(--text-secondary)]">
           {activeShadingOption && activeShadingOption.id !== "standard" && (
             <div className="flex items-center gap-2">
-              {activeShadingOption.ramp && (
+              {activeShadingOption.thresholds && (
                 <div className="flex items-center gap-0.5" aria-hidden="true">
                   <span className="mr-1 text-[9px] text-[var(--text-muted)]">Low</span>
-                  {activeShadingOption.ramp.map((c) => (
+                  {rampCss(activeShadingOption, theme).map((c) => (
                     <span
                       key={c}
                       className="inline-block h-2.5 w-3 first:rounded-l last:rounded-r"
@@ -630,7 +558,7 @@ export function BottomDockCapsule() {
                 <div className="flex items-center justify-between rounded-lg border border-[var(--border-panel)] bg-[var(--bg-subtle)] px-3 py-2">
                   <div>
                     <div className="text-[11px] font-semibold text-[var(--text-primary)]">
-                      Show All 236 Economic Hubs
+                      Show All {ECONOMIC_NODES.length} Economic Hubs
                     </div>
                     <div className="text-[10px] text-[var(--text-muted)]">
                       Bypass zoom-tier hiding at national view
@@ -1185,6 +1113,79 @@ export function BottomDockCapsule() {
             </button>
           </div>
         </div>
+
+        {flowMode !== "off" && (
+          <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 border-t border-[var(--border-hairline)] px-3 py-1.5 text-[10px]">
+            <span className="font-medium text-[var(--text-muted)]">Show flows for</span>
+            <fieldset
+              className="inline-flex items-center rounded-full border border-[var(--border-hairline)] p-0.5"
+              aria-label="Flow scope"
+            >
+              {FLOW_SCOPES.map((scope) => (
+                <button
+                  key={scope.id}
+                  type="button"
+                  onClick={() => setFlowScope(scope.id)}
+                  title={scope.title}
+                  aria-pressed={flowScope === scope.id}
+                  className={`rounded-full px-2 py-0.5 font-medium transition-colors ${
+                    flowScope === scope.id
+                      ? "bg-[var(--text-primary)] text-[var(--bg-panel-solid)]"
+                      : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                  }`}
+                >
+                  {scope.label}
+                </button>
+              ))}
+            </fieldset>
+            <span className="text-[var(--text-muted)]">
+              {flowScope === "selected"
+                ? selected
+                  ? "relationships of the selected entity"
+                  : "select a hub, state or corridor to reveal its links"
+                : "strongest links across India"}
+            </span>
+            {flowScope === "explore" && (
+              <>
+                <fieldset
+                  className="inline-flex flex-wrap items-center gap-0.5 rounded-full border border-[var(--border-hairline)] p-0.5"
+                  aria-label="Flow domain"
+                >
+                  {FLOW_DOMAINS.map((domain) => (
+                    <button
+                      key={domain.id}
+                      type="button"
+                      onClick={() => setFlowDomain(domain.id)}
+                      aria-pressed={flowDomain === domain.id}
+                      className={`rounded-full px-1.5 py-0.5 transition-colors ${
+                        flowDomain === domain.id
+                          ? "bg-[var(--bg-hover)] text-[var(--text-primary)]"
+                          : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                      }`}
+                    >
+                      {domain.label}
+                    </button>
+                  ))}
+                </fieldset>
+                <label className="flex items-center gap-1 text-[var(--text-muted)]">
+                  Top
+                  <select
+                    value={flowTopN}
+                    onChange={(e) => setFlowTopN(Number(e.target.value))}
+                    aria-label="Number of flows to show"
+                    className="rounded border border-[var(--border-hairline)] bg-[var(--bg-panel-solid)] px-1 py-0.5 text-[10px] text-[var(--text-primary)]"
+                  >
+                    {[10, 15, 25, 50].map((n) => (
+                      <option key={n} value={n}>
+                        {n}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

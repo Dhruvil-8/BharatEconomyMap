@@ -1,6 +1,7 @@
 import { ArrowUpDown, Download, Map as MapIcon, Search, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { ECONOMIC_NODES } from "@/data/nodes";
+import { DATASET_RELEASE, SOURCES } from "@/data/sources";
 import { STATE_MACRO_PROFILES, stateMacroByCode } from "@/data/stateMacroMetrics";
 import { TOURISM_SITES } from "@/data/tourism";
 import type { StateMacroProfile, StateShadingMode } from "@/lib/schemas";
@@ -268,9 +269,21 @@ export function NationalAnalyticsModal() {
   };
 
   const handleExportJson = () => {
-    if (tab === "states") downloadJson("bharat-36-states-macro-metrics.json", filteredStates);
-    else if (tab === "hubs") downloadJson("bharat-economic-nodes.json", filteredNodes);
-    else downloadJson("bharat-tourism-sites.json", filteredTourism);
+    const records =
+      tab === "states" ? filteredStates : tab === "hubs" ? filteredNodes : filteredTourism;
+    const filename =
+      tab === "states"
+        ? "bharat-36-states-macro-metrics.json"
+        : tab === "hubs"
+          ? "bharat-economic-nodes.json"
+          : "bharat-tourism-sites.json";
+    downloadJson(filename, {
+      dataset: DATASET_RELEASE,
+      exportedAt: new Date().toISOString(),
+      recordCount: records.length,
+      sources: SOURCES,
+      records,
+    });
   };
 
   return (

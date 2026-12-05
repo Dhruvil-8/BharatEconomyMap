@@ -3,11 +3,13 @@ import { CORRIDOR_BRIEFS } from "../src/data/briefs";
 import { INFRA_CORRIDORS } from "../src/data/corridors";
 import { EVIDENCE_RECORDS } from "../src/data/evidence";
 import { ECONOMIC_FLOWS } from "../src/data/flows";
+import { INDICATOR_OBSERVATIONS, INDICATORS } from "../src/data/indicators";
 import { ECONOMIC_NODES } from "../src/data/nodes";
 import { FLOW_OBSERVATIONS, METRIC_OBSERVATIONS } from "../src/data/observations";
 import { RESOURCE_BELTS } from "../src/data/resourceBelts";
 import { MAJOR_RIVERS } from "../src/data/rivers";
 import { DATASET_RELEASE, SOURCES } from "../src/data/sources";
+import { STATE_MACRO_PROFILES } from "../src/data/stateMacroMetrics";
 import { STATE_PROFILES } from "../src/data/states";
 import { STORIES } from "../src/data/stories";
 import { TOURISM_SITES } from "../src/data/tourism";
@@ -20,7 +22,9 @@ import {
   InfraCorridorSchema,
   MetricObservationSchema,
   ResourceBeltSchema,
+  RiverLineSchema,
   SourceRecordSchema,
+  StateMacroProfileSchema,
   StateProfileSchema,
   StoryConfigSchema,
   TourismSiteSchema,
@@ -38,9 +42,6 @@ for (const [key, src] of Object.entries(SOURCES)) {
   }
   if (key !== src.id) {
     errors.push(`Source key "${key}" does not match id "${src.id}"`);
-  }
-  if (src.asOfYear && src.asOfYear > CURRENT_RELEASE_YEAR) {
-    errors.push(`Source "${key}" has future asOfYear ${src.asOfYear} (> ${CURRENT_RELEASE_YEAR})`);
   }
   if (src.asOfYear && src.asOfYear > CURRENT_RELEASE_YEAR) {
     errors.push(`Source "${key}" has future asOfYear ${src.asOfYear} (> ${CURRENT_RELEASE_YEAR})`);
@@ -320,6 +321,66 @@ for (const site of TOURISM_SITES) {
   const res = TourismSiteSchema.safeParse(site);
   if (!res.success) {
     errors.push(`TourismSite "${site.id}" invalid: ${res.error.message}`);
+  }
+}
+
+// 10c. Validate state macro indicators (previously unvalidated numeric panel)
+const macroCodes = new Set<string>();
+for (const profile of STATE_MACRO_PROFILES) {
+  const res = StateMacroProfileSchema.safeParse(profile);
+  if (!res.success) {
+    errors.push(`StateMacroProfile "${profile.state_code}" invalid: ${res.error.message}`);
+  }
+  if (macroCodes.has(profile.state_code)) {
+    errors.push(`Duplicate StateMacroProfile code "${profile.state_code}"`);
+  }
+  macroCodes.add(profile.state_code);
+  if (!STATE_PROFILES[profile.state_code]) {
+    errors.push(`StateMacroProfile "${profile.state_code}" has no StateProfile`);
+  }
+}
+for (const code of Object.keys(STATE_PROFILES)) {
+  if (!macroCodes.has(code)) errors.push(`StateProfile "${code}" has no StateMacroProfile`);
+}
+
+// 10d. Validate rivers
+const riverIds = new Set<string>();
+for (const river of MAJOR_RIVERS) {
+  const res = RiverLineSchema.safeParse(river);
+  if (!res.success) {
+    errors.push(`River "${river.id}" invalid: ${res.error.message}`);
+  }
+  if (riverIds.has(river.id)) errors.push(`Duplicate river id "${river.id}"`);
+  riverIds.add(river.id);
+  for (const [lng, lat] of river.coordinates) {
+    if (lng < 67 || lng > 98 || lat < 6 || lat > 38) {
+      errors.push(`River "${river.id}" has out-of-India coordinate [${lng}, ${lat}]`);
+    }
+  }
+}
+
+// 10e. Validate the analytical indicator registry
+const metricIds = new Set(INDICATORS.map((i) => i.id));
+for (const indicator of INDICATORS) {
+  checkSources(`Indicator "${indicator.id}"`, [indicator.sourceId]);
+  if (indicator.id.length === 0) errors.push("Indicator ids must not be empty");
+}
+for (const observation of INDICATOR_OBSERVATIONS) {
+  if (!metricIds.has(observation.metricId)) {
+    errors.push(`IndicatorObservation references unknown metric "${observation.metricId}"`);
+  }
+  if (!macroCodes.has(observation.geographyId)) {
+    errors.push(`IndicatorObservation references unknown state "${observation.geographyId}"`);
+  }
+  if (!Number.isFinite(observation.value)) {
+    errors.push(
+      `IndicatorObservation "${observation.geographyId}/${observation.metricId}" is non-finite`,
+    );
+  }
+  if (!SOURCES[observation.sourceId]) {
+    errors.push(
+      `IndicatorObservation "${observation.geographyId}/${observation.metricId}" has missing source`,
+    );
   }
 }
 

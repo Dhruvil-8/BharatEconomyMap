@@ -35,6 +35,16 @@ import {
 import type { EconomicNode } from "@/lib/schemas";
 import { useAtlasStore } from "@/lib/store";
 
+/** Only allow https links to real web origins in external-link buttons. */
+function safeExternalUrl(value: string): string | null {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && url.hostname.includes(".") ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
 const PILLAR_LABEL: Record<EconomicNode["pillar"], string> = {
   resources: "Agriculture & Natural Resources",
   industry: "Industry Cluster / Hub",
@@ -741,17 +751,22 @@ export function DossierDrawer() {
 
                   {tourism.officialLinks.length > 0 && (
                     <div className="flex flex-wrap gap-1.5">
-                      {tourism.officialLinks.map((lnk) => (
-                        <a
-                          key={lnk.url}
-                          href={lnk.url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="rounded border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2 py-1 text-[11px] font-medium text-[var(--pillar-city)] hover:bg-[var(--bg-hover)]"
-                        >
-                          {lnk.label} ↗
-                        </a>
-                      ))}
+                      {tourism.officialLinks
+                        .flatMap((lnk) => {
+                          const href = safeExternalUrl(lnk.url);
+                          return href ? [{ ...lnk, href }] : [];
+                        })
+                        .map((lnk) => (
+                          <a
+                            key={lnk.url}
+                            href={lnk.href}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="rounded border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2 py-1 text-[11px] font-medium text-[var(--pillar-city)] hover:bg-[var(--bg-hover)]"
+                          >
+                            {lnk.label} ↗
+                          </a>
+                        ))}
                     </div>
                   )}
 

@@ -12,17 +12,46 @@ import {
   type StateLabelItem,
 } from "@/components/map/layerBuilders";
 import { buildSymbolAtlas } from "@/components/map/symbolAtlas";
+import { ECONOMIC_NODES } from "@/data/nodes";
+import { stateMacroByCode } from "@/data/stateMacroMetrics";
+import { STATE_PROFILES } from "@/data/states";
 import { STORIES } from "@/data/stories";
 import {
   BOUNDARY_SOURCE_CONFIG,
   type LoadedBoundaries,
   loadBoundaryFeatures,
 } from "@/lib/boundaryConfig";
-import { getBriefBundle } from "@/lib/graphIndex";
+import { getBriefBundle, nodeById, type SelectedEntity } from "@/lib/graphIndex";
 import { INDIA_DEFAULT_CAMERA, useAtlasStore } from "@/lib/store";
 
 // MapLibre v6 cannot discover its worker after Vite bundles the library.
 setWorkerUrl(maplibreWorkerUrl);
+
+/** Short, source-backed telemetry shown beside the cursor on hover. */
+function getTelemetryLines(entity: SelectedEntity): string[] {
+  if (entity.kind === "state") {
+    const profile = STATE_PROFILES[entity.id];
+    const macro = stateMacroByCode.get(entity.id);
+    const lines: string[] = [];
+    if (profile?.gdpSharePct) lines.push(`GSDP share ${profile.gdpSharePct.toFixed(1)}%`);
+    if (macro) {
+      lines.push(`Density ${macro.population_density_sqkm}/km²`);
+      lines.push(`Urban ${macro.urbanization_pct.toFixed(1)}%`);
+      lines.push(`Connectivity 2030 ${macro.connectivity_2030}`);
+    }
+    return lines.slice(0, 4);
+  }
+  if (entity.kind === "node") {
+    const node = nodeById.get(entity.id);
+    if (!node) return [];
+    return [
+      `${node.pillar} · ${node.stateCode}`,
+      `Rank weight ${node.metrics.rankWeight}`,
+      node.metrics.capacityLabel,
+    ].filter((value): value is string => Boolean(value));
+  }
+  return [];
+}
 
 export function AtlasCanvas() {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -34,6 +63,7 @@ export function AtlasCanvas() {
     x: number;
     y: number;
     label: string;
+    lines: string[];
   } | null>(null);
 
   const theme = useAtlasStore((s) => s.theme);
@@ -53,6 +83,9 @@ export function AtlasCanvas() {
   const showModeledFlows = useAtlasStore((s) => s.showModeledFlows);
   const showAllTiers = useAtlasStore((s) => s.showAllTiers);
   const flowMode = useAtlasStore((s) => s.flowMode);
+  const flowScope = useAtlasStore((s) => s.flowScope);
+  const flowDomain = useAtlasStore((s) => s.flowDomain);
+  const flowTopN = useAtlasStore((s) => s.flowTopN);
   const selected = useAtlasStore((s) => s.selected);
   const hovered = useAtlasStore((s) => s.hovered);
   const schematicHoveredNodeId = useAtlasStore((s) => s.schematicHoveredNodeId);
@@ -66,6 +99,7 @@ export function AtlasCanvas() {
   const setSelected = useAtlasStore((s) => s.setSelected);
   const setHovered = useAtlasStore((s) => s.setHovered);
   const setViewportZoom = useAtlasStore((s) => s.setViewportZoom);
+  const setCamera = useAtlasStore((s) => s.setCamera);
 
   const symbolAtlas = useMemo(() => buildSymbolAtlas(theme), [theme]);
 
@@ -156,6 +190,18 @@ export function AtlasCanvas() {
       setViewportZoom(Number(map.getZoom().toFixed(2)));
     });
 
+    const recordCamera = () => {
+      const center = map.getCenter();
+      setCamera({
+        lng: Number(center.lng.toFixed(2)),
+        lat: Number(center.lat.toFixed(2)),
+        zoom: Number(map.getZoom().toFixed(2)),
+        bearing: Number(map.getBearing().toFixed(2)),
+        pitch: Number(map.getPitch().toFixed(2)),
+      });
+    };
+    map.on("moveend", recordCamera);
+
     map.on("click", (e) => {
       const picked = overlay.pickObject({ x: e.point.x, y: e.point.y, radius: 4 });
       if (!picked?.object) {
@@ -167,6 +213,7 @@ export function AtlasCanvas() {
     overlayRef.current = overlay;
 
     return () => {
+      map.off("moveend", recordCamera);
       map.remove();
       mapRef.current = null;
       overlayRef.current = null;
@@ -197,6 +244,9 @@ export function AtlasCanvas() {
       tourismSubFilter,
       stateShading,
       flowMode,
+      flowScope,
+      flowDomain,
+      flowTopN,
       viewportZoom,
       timelineEnabled,
       timelineYear,
@@ -215,8 +265,13 @@ export function AtlasCanvas() {
       onSelect: (entity) => setSelected(entity),
       onHover: (entity, info) => {
         setHovered(entity);
-        if (entity && info.label) {
-          setCursorTooltip({ x: info.x, y: info.y, label: info.label });
+        if (entity) {
+          setCursorTooltip({
+            x: info.x,
+            y: info.y,
+            label: info.label ?? "",
+            lines: getTelemetryLines(entity),
+          });
         } else {
           setCursorTooltip(null);
         }
@@ -235,6 +290,9 @@ export function AtlasCanvas() {
     tourismSubFilter,
     stateShading,
     flowMode,
+    flowScope,
+    flowDomain,
+    flowTopN,
     viewportZoom,
     timelineEnabled,
     timelineYear,
@@ -271,7 +329,21 @@ export function AtlasCanvas() {
     const tick = (now: number) => {
       const phase = ((now - start) / 4800) % 1;
       const pulseLayer = buildFlowPulseLayer(
-        { theme, layers, sectorFilter, showModeledFlows },
+        {
+          theme,
+          layers,
+          sectorFilter,
+          showModeledFlows,
+          flowMode,
+          flowScope,
+          flowDomain,
+          flowTopN,
+          viewportZoom,
+          showAllTiers,
+          selected,
+          hovered,
+          storyHighlightFlowIds: storyHighlightSets?.flows,
+        },
         phase,
       );
       overlay.setProps({ layers: [...staticLayersRef.current, pulseLayer] });
@@ -280,7 +352,21 @@ export function AtlasCanvas() {
 
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [flowMode, theme, layers, sectorFilter, showModeledFlows]);
+  }, [
+    flowMode,
+    flowScope,
+    flowDomain,
+    flowTopN,
+    theme,
+    layers,
+    sectorFilter,
+    showModeledFlows,
+    showAllTiers,
+    viewportZoom,
+    selected,
+    hovered,
+    storyHighlightSets,
+  ]);
 
   // Smooth flyTo camera transitions
   useEffect(() => {
@@ -421,8 +507,8 @@ export function AtlasCanvas() {
               }`}
               title={
                 showAllTiers
-                  ? "Showing all 236 hubs at every zoom level (click for Auto-zoom tiers)"
-                  : "Auto-hiding secondary hubs at national zoom (click to show all 236 hubs)"
+                  ? `Showing all ${ECONOMIC_NODES.length} hubs at every zoom level (click for Auto-zoom tiers)`
+                  : `Auto-hiding secondary hubs at national zoom (click to show all ${ECONOMIC_NODES.length} hubs)`
               }
             >
               {showAllTiers
@@ -439,13 +525,22 @@ export function AtlasCanvas() {
 
       {cursorTooltip && (
         <div
-          className="pointer-events-none fixed z-30 rounded border border-[var(--border-panel)] bg-[var(--bg-panel-solid)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-primary)] shadow-sm"
+          className="pointer-events-none fixed z-30 max-w-[240px] rounded border border-[var(--border-panel)] bg-[var(--bg-panel-solid)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--text-primary)] shadow-sm"
           style={{
             left: Math.min(cursorTooltip.x + 14, window.innerWidth - 260),
             top: Math.max(cursorTooltip.y - 32, 12),
           }}
         >
-          {cursorTooltip.label}
+          {cursorTooltip.label && (
+            <div className="font-semibold text-[var(--text-primary)]">{cursorTooltip.label}</div>
+          )}
+          {(cursorTooltip.lines?.length ?? 0) > 0 && (
+            <div className="font-mono-tabular mt-0.5 space-y-0.5 text-[10px] text-[var(--text-secondary)]">
+              {(cursorTooltip.lines ?? []).map((line) => (
+                <div key={line}>{line}</div>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </div>

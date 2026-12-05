@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { buildEditorialBasemapStyle } from "@/components/map/basemapStyle";
-import { buildAtlasLayers, buildFlowPulseLayer } from "@/components/map/layerBuilders";
+import {
+  buildAtlasLayers,
+  buildFlowPulseLayer,
+  selectVisibleFlows,
+} from "@/components/map/layerBuilders";
 import type { SymbolAtlasResult } from "@/components/map/symbolAtlas";
 import type { LoadedBoundaries } from "@/lib/boundaryConfig";
 import { ALL_LAYERS_ON, layersForLens } from "@/lib/store";
@@ -65,6 +69,9 @@ describe("Editorial basemap & Deck.gl layer builders", () => {
       sectorFilter: "all",
       stateShading: "standard",
       flowMode: "static",
+      flowScope: "selected",
+      flowDomain: "all",
+      flowTopN: 15,
       viewportZoom: 4.3,
       timelineEnabled: false,
       timelineYear: 2025,
@@ -80,7 +87,7 @@ describe("Editorial basemap & Deck.gl layer builders", () => {
     });
 
     expect(baseLayers.find((l) => l.id === "india-land-deck")).toBeDefined();
-    expect(baseLayers.find((l) => l.id === "tourism-circuits-deck")).toBeDefined();
+    expect(baseLayers.find((l) => l.id === "tourism-circuits-deck")).toBeUndefined();
     expect(baseLayers.find((l) => l.id === "major-rivers-deck")).toBeDefined();
     expect(baseLayers.find((l) => l.id === "india-state-borders-deck")).toBeDefined();
     expect(baseLayers.find((l) => l.id === "india-outer-border-deck")).toBeDefined();
@@ -91,7 +98,10 @@ describe("Editorial basemap & Deck.gl layer builders", () => {
       layers: layersForLens("industry_freight"),
       sectorFilter: "auto_engineering",
       stateShading: "gdp_share",
-      flowMode: "off",
+      flowMode: "static",
+      flowScope: "selected",
+      flowDomain: "all",
+      flowTopN: 15,
       viewportZoom: 8.5,
       timelineEnabled: true,
       timelineYear: 2030,
@@ -107,7 +117,7 @@ describe("Editorial basemap & Deck.gl layer builders", () => {
     });
 
     expect(spotlightState.find((l) => l.id === "economic-flows-spotlight-arcs")).toBeDefined();
-    expect(spotlightState.find((l) => l.id === "economic-flows-macro")).toBeUndefined();
+    expect(spotlightState.find((l) => l.id === "economic-flows-macro")).toBeDefined();
     expect(spotlightState.find((l) => l.id === "catalyst-halos")).toBeDefined();
 
     const pulse = buildFlowPulseLayer(
@@ -116,6 +126,14 @@ describe("Editorial basemap & Deck.gl layer builders", () => {
         layers: ALL_LAYERS_ON,
         sectorFilter: "all",
         showModeledFlows: true,
+        flowMode: "pulse",
+        flowScope: "selected",
+        flowDomain: "all",
+        flowTopN: 15,
+        viewportZoom: 4.3,
+        showAllTiers: false,
+        selected: null,
+        hovered: null,
       },
       0.35,
     );
@@ -128,7 +146,10 @@ describe("Editorial basemap & Deck.gl layer builders", () => {
       sectorFilter: "all",
       tourismSubFilter: "shakti_peetha",
       stateShading: "re_capacity_gw",
-      flowMode: "off",
+      flowMode: "static",
+      flowScope: "selected",
+      flowDomain: "all",
+      flowTopN: 15,
       viewportZoom: 4.3,
       timelineEnabled: false,
       timelineYear: 2025,
@@ -143,5 +164,40 @@ describe("Editorial basemap & Deck.gl layer builders", () => {
       onHover: () => {},
     });
     expect(tourismLayers.find((l) => l.id === "tourism-sites-points")).toBeDefined();
+  });
+
+  it("keeps the map quiet until a user asks for relationships", () => {
+    const base = {
+      layers: ALL_LAYERS_ON,
+      sectorFilter: "all" as const,
+      showModeledFlows: true,
+      flowMode: "static" as const,
+      flowScope: "selected" as const,
+      flowDomain: "all" as const,
+      flowTopN: 15,
+      viewportZoom: 8,
+      showAllTiers: true,
+      hovered: null,
+    };
+
+    expect(selectVisibleFlows({ ...base, selected: null })).toHaveLength(0);
+
+    const nodeId = "ind_bengaluru_tech_aero";
+    const scoped = selectVisibleFlows({ ...base, selected: { kind: "node", id: nodeId } });
+    expect(scoped.length).toBeGreaterThan(0);
+    expect(scoped.every((f) => f.sourceId === nodeId || f.targetId === nodeId)).toBe(true);
+
+    const overview = selectVisibleFlows({
+      ...base,
+      selected: null,
+      flowScope: "explore",
+      flowDomain: "goods_to_gateway",
+      flowTopN: 5,
+    });
+    expect(overview.length).toBeGreaterThan(0);
+    expect(overview.length).toBeLessThanOrEqual(5);
+    expect(overview.every((f) => f.flowType === "goods_to_gateway")).toBe(true);
+
+    expect(selectVisibleFlows({ ...base, selected: null, flowMode: "off" })).toHaveLength(0);
   });
 });

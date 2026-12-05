@@ -32,6 +32,8 @@ import type {
   EconomicNode,
   EduSubFilter,
   FlowDisplayMode,
+  FlowDomainFilter,
+  FlowScope,
   InfraCorridor,
   LayerState,
   LensPreset,
@@ -42,6 +44,7 @@ import type {
   TourismSubFilter,
 } from "@/lib/schemas";
 import type { ThemeMode } from "@/lib/store";
+import { NEUTRAL_DARK, NEUTRAL_LIGHT, rampColorForValue, SHADING_BY_ID } from "@/lib/visualTokens";
 
 export interface StateLabelItem {
   name: string;
@@ -59,6 +62,9 @@ export interface LayerBuildContext {
   tourismSubFilter?: TourismSubFilter;
   stateShading: StateShadingMode;
   flowMode: FlowDisplayMode;
+  flowScope: FlowScope;
+  flowDomain: FlowDomainFilter;
+  flowTopN: number;
   viewportZoom: number;
   timelineEnabled: boolean;
   timelineYear: number;
@@ -78,13 +84,18 @@ export interface LayerBuildContext {
   onHover: (entity: SelectedEntity | null, info: { x: number; y: number; label?: string }) => void;
 }
 
-type FlowCurveItem = EconomicFlow & {
+export type FlowCurveItem = EconomicFlow & {
   path: [number, number][];
   sourceCoords: [number, number];
   targetCoords: [number, number];
 };
 
 const flowPathCache = new Map<string, [number, number][]>();
+
+/** Explicit glyph set avoids "missing character" warnings on Indian place names. */
+const LABEL_CHARACTERS =
+  "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 .,–—-&/()'’\"₹%:+üéèêàçñóíáīś";
+const LABEL_FONT_SETTINGS = { sdf: true } as const;
 
 const GRATICULE_LINES: Array<{ name: string; coordinates: [number, number][]; tropic?: boolean }> =
   [
@@ -271,6 +282,79 @@ function isFlowLayerEnabled(flow: EconomicFlow, layers: LayerState): boolean {
   }
 }
 
+export type FlowSelectionContext = Pick<
+  LayerBuildContext,
+  | "layers"
+  | "sectorFilter"
+  | "showModeledFlows"
+  | "flowMode"
+  | "flowScope"
+  | "flowDomain"
+  | "flowTopN"
+  | "viewportZoom"
+  | "showAllTiers"
+  | "selected"
+  | "hovered"
+  | "storyHighlightFlowIds"
+>;
+
+/**
+ * Single source of truth for which flows are drawn. The map is quiet by
+ * default: with `flowScope: "selected"` nothing is drawn until the user
+ * inspects an entity. "explore" is an explicit, bounded network overview.
+ */
+export function selectVisibleFlows(ctx: FlowSelectionContext): FlowCurveItem[] {
+  if (ctx.flowMode === "off") return [];
+
+  const focus = ctx.selected ?? ctx.hovered;
+  const connected = getConnectedHighlights(focus);
+  const storyIds = ctx.storyHighlightFlowIds;
+  // A brief/story explicitly opts in to its own flow set.
+  const storyScopeIds = storyIds && storyIds.size > 0 ? storyIds : null;
+  const selectedScopeIds =
+    !storyScopeIds && ctx.flowScope === "selected" && focus && connected.flowIds.size > 0
+      ? connected.flowIds
+      : null;
+  if (!storyScopeIds && ctx.flowScope === "selected" && !selectedScopeIds) return [];
+
+  const matches = ECONOMIC_FLOWS.filter((f) => {
+    const scopedIds = storyScopeIds ?? selectedScopeIds;
+    if (scopedIds && !scopedIds.has(f.id)) return false;
+    if (!isFlowLayerEnabled(f, ctx.layers)) return false;
+    if (!ctx.showModeledFlows && f.provenance.confidence === "modeled") return false;
+    if (
+      !storyScopeIds &&
+      ctx.flowScope === "explore" &&
+      ctx.flowDomain !== "all" &&
+      f.flowType !== ctx.flowDomain
+    ) {
+      return false;
+    }
+    const focused =
+      connected.flowIds.has(f.id) ||
+      Boolean(ctx.storyHighlightFlowIds?.has(f.id)) ||
+      ctx.sectorFilter !== "all";
+    if (!focused && !ctx.showAllTiers && ctx.viewportZoom < 5.3 && f.weight < 65) return false;
+    return true;
+  });
+
+  const bounded =
+    !storyScopeIds && ctx.flowScope === "explore"
+      ? [...matches].sort((a, b) => b.weight - a.weight).slice(0, ctx.flowTopN)
+      : matches;
+
+  return bounded.map((f) => {
+    const src = nodeById.get(f.sourceId);
+    const tgt = nodeById.get(f.targetId);
+    return {
+      ...f,
+      path: getSmoothFlowPath(f),
+      sourceCoords: src ? [src.lng, src.lat] : [0, 0],
+      targetCoords: tgt ? [tgt.lng, tgt.lat] : [0, 0],
+    };
+  });
+}
+
 function isCorridorVisible(corr: InfraCorridor, ctx: LayerBuildContext): boolean {
   if (corr.era === "foundation" && !ctx.layers.corridorsRailFoundation) return false;
   if (corr.era === "expansion" && !ctx.layers.corridorsExpresswaysDfc) return false;
@@ -300,21 +384,11 @@ function samplePathPosition(path: [number, number][], t: number): [number, numbe
 }
 
 export function buildFlowPulseLayer(
-  ctx: Pick<LayerBuildContext, "theme" | "layers" | "sectorFilter" | "showModeledFlows">,
+  ctx: Pick<LayerBuildContext, "theme"> & FlowSelectionContext,
   phase: number,
 ): Layer {
   const isDark = ctx.theme === "dark";
-  const visibleFlows = ECONOMIC_FLOWS.filter((f) => {
-    if (!isFlowLayerEnabled(f, ctx.layers)) return false;
-    if (!ctx.showModeledFlows && f.provenance.confidence === "modeled") return false;
-    if (ctx.sectorFilter !== "all") {
-      const s = nodeById.get(f.sourceId);
-      const t = nodeById.get(f.targetId);
-      if (!s || !t) return false;
-      if (s.sectorGroup !== ctx.sectorFilter && t.sectorGroup !== ctx.sectorFilter) return false;
-    }
-    return true;
-  });
+  const visibleFlows = selectVisibleFlows(ctx);
 
   const pulses: Array<{
     pos: [number, number];
@@ -348,6 +422,42 @@ export function buildFlowPulseLayer(
   });
 }
 
+function getShadingValue(
+  code: string,
+  stateShading: StateShadingMode,
+  profile: (typeof STATE_PROFILES)[string] | undefined,
+): number | undefined {
+  const macro = stateMacroByCode.get(code);
+  switch (stateShading) {
+    case "gdp_share":
+      return profile?.gdpSharePct;
+    case "credit_cdr":
+      return profile?.creditDepositRatioPct;
+    case "merch_exports":
+      return profile?.merchExportSharePct;
+    case "it_exports":
+      return profile?.itExportSharePct;
+    case "iti_density":
+      return profile?.itiSeats ?? (profile?.itiCount ? profile.itiCount * 150 : undefined);
+    case "sfurti_clusters":
+      return profile?.sfurtiClusters;
+    case "tourism_visits":
+      return profile
+        ? (profile.domesticVisitsM ?? 0) + (profile.foreignVisitsM ?? 0) * 15
+        : undefined;
+    case "re_capacity_gw":
+      return macro?.re_capacity_gw;
+    case "water_stress":
+      return macro?.water_stress_index;
+    case "cold_deficit":
+      return macro?.cold_storage_deficit_pct;
+    case "connectivity_2030":
+      return macro?.connectivity_2030;
+    default:
+      return undefined;
+  }
+}
+
 function getStateBaseColor(
   code: string,
   stateShading: StateShadingMode,
@@ -359,112 +469,13 @@ function getStateBaseColor(
   }
 
   const profile = STATE_PROFILES[code];
-
-  if (stateShading === "gdp_share") {
-    const share = profile?.gdpSharePct;
-    if (!share) {
-      return isDark ? [24, 29, 35, 255] : [252, 240, 229, 255];
-    }
-    if (share >= 12) return isDark ? [92, 42, 54, 255] : [229, 166, 152, 255];
-    if (share >= 8.5) return isDark ? [74, 38, 48, 255] : [241, 194, 178, 255];
-    return isDark ? [54, 35, 42, 255] : [248, 218, 204, 255];
-  }
-
-  if (stateShading === "credit_cdr") {
-    const cdr = profile?.creditDepositRatioPct;
-    if (!cdr) {
-      return isDark ? [24, 29, 35, 255] : [252, 240, 229, 255];
-    }
-    if (cdr >= 100) return isDark ? [26, 86, 62, 255] : [118, 188, 152, 255];
-    if (cdr >= 75) return isDark ? [32, 70, 64, 255] : [164, 212, 184, 255];
-    if (cdr >= 55) return isDark ? [42, 58, 70, 255] : [208, 226, 214, 255];
-    return isDark ? [74, 52, 42, 255] : [238, 204, 180, 255];
-  }
-
-  if (stateShading === "merch_exports") {
-    const exp = profile?.merchExportSharePct;
-    if (!exp) {
-      return isDark ? [24, 29, 35, 255] : [252, 240, 229, 255];
-    }
-    if (exp >= 20) return isDark ? [112, 62, 28, 255] : [222, 146, 92, 255];
-    if (exp >= 10) return isDark ? [86, 52, 28, 255] : [238, 182, 134, 255];
-    return isDark ? [58, 42, 30, 255] : [248, 214, 182, 255];
-  }
-
-  if (stateShading === "it_exports") {
-    const it = profile?.itExportSharePct;
-    if (!it) {
-      return isDark ? [24, 29, 35, 255] : [252, 240, 229, 255];
-    }
-    if (it >= 35) return isDark ? [24, 84, 92, 255] : [134, 198, 204, 255];
-    if (it >= 14) return isDark ? [24, 66, 76, 255] : [174, 218, 222, 255];
-    return isDark ? [26, 48, 58, 255] : [212, 234, 236, 255];
-  }
-
-  if (stateShading === "iti_density") {
-    const seats = profile?.itiSeats ?? (profile?.itiCount ? profile.itiCount * 150 : undefined);
-    if (!seats) {
-      return isDark ? [24, 29, 35, 255] : [252, 240, 229, 255];
-    }
-    if (seats >= 250000) return isDark ? [48, 66, 116, 255] : [142, 168, 224, 255];
-    if (seats >= 120000) return isDark ? [40, 56, 98, 255] : [176, 196, 236, 255];
-    if (seats >= 70000) return isDark ? [34, 48, 82, 255] : [206, 218, 242, 255];
-    return isDark ? [30, 40, 64, 255] : [228, 234, 245, 255];
-  }
-
-  if (stateShading === "sfurti_clusters") {
-    const clusters = profile?.sfurtiClusters;
-    if (!clusters) {
-      return isDark ? [24, 29, 35, 255] : [252, 240, 229, 255];
-    }
-    if (clusters >= 30) return isDark ? [42, 82, 56, 255] : [132, 186, 146, 255];
-    if (clusters >= 15) return isDark ? [34, 66, 48, 255] : [174, 212, 182, 255];
-    if (clusters >= 8) return isDark ? [28, 52, 40, 255] : [208, 230, 212, 255];
-    return isDark ? [26, 40, 34, 255] : [228, 240, 230, 255];
-  }
-
-  if (stateShading === "tourism_visits") {
-    if (!profile?.domesticVisitsM && !profile?.foreignVisitsM) {
-      return isDark ? [24, 29, 35, 255] : [252, 240, 229, 255];
-    }
-    const weighted = (profile.domesticVisitsM ?? 0) + (profile.foreignVisitsM ?? 0) * 15;
-    if (weighted >= 400) return isDark ? [108, 58, 34, 255] : [224, 154, 102, 255];
-    if (weighted >= 220) return isDark ? [86, 52, 34, 255] : [236, 182, 138, 255];
-    if (weighted >= 50) return isDark ? [66, 46, 36, 255] : [245, 208, 174, 255];
-    return isDark ? [48, 38, 34, 255] : [250, 228, 205, 255];
-  }
-
-  const macro = stateMacroByCode.get(code);
-  if (stateShading === "re_capacity_gw" && macro) {
-    const gw = macro.re_capacity_gw;
-    if (gw >= 25) return isDark ? [22, 92, 66, 255] : [104, 184, 142, 255];
-    if (gw >= 12) return isDark ? [28, 74, 58, 255] : [152, 208, 176, 255];
-    if (gw >= 4) return isDark ? [32, 56, 48, 255] : [196, 228, 208, 255];
-    return isDark ? [26, 40, 38, 255] : [228, 240, 232, 255];
-  }
-
-  if (stateShading === "water_stress" && macro) {
-    const ws = macro.water_stress_index;
-    if (ws >= 75) return isDark ? [116, 40, 40, 255] : [224, 134, 124, 255];
-    if (ws >= 55) return isDark ? [92, 52, 36, 255] : [238, 176, 146, 255];
-    if (ws >= 35) return isDark ? [66, 54, 40, 255] : [246, 212, 184, 255];
-    return isDark ? [34, 52, 46, 255] : [224, 236, 226, 255];
-  }
-
-  if (stateShading === "cold_deficit" && macro) {
-    const def = macro.cold_storage_deficit_pct;
-    if (def >= 75) return isDark ? [104, 48, 38, 255] : [228, 152, 132, 255];
-    if (def >= 55) return isDark ? [82, 52, 38, 255] : [240, 188, 162, 255];
-    if (def >= 35) return isDark ? [58, 48, 40, 255] : [246, 216, 194, 255];
-    return isDark ? [34, 50, 44, 255] : [228, 238, 228, 255];
-  }
-
-  if (stateShading === "connectivity_2030" && macro) {
-    const c = macro.connectivity_2030;
-    if (c >= 85) return isDark ? [32, 66, 108, 255] : [136, 174, 224, 255];
-    if (c >= 72) return isDark ? [30, 56, 88, 255] : [174, 200, 236, 255];
-    if (c >= 58) return isDark ? [28, 46, 70, 255] : [206, 222, 242, 255];
-    return isDark ? [26, 38, 54, 255] : [230, 236, 244, 255];
+  const lensDef = SHADING_BY_ID.get(stateShading);
+  if (lensDef?.thresholds) {
+    const value = getShadingValue(code, stateShading, profile);
+    return (
+      (value === undefined ? null : rampColorForValue(lensDef, value, isDark ? "dark" : "light")) ??
+      (isDark ? NEUTRAL_DARK : NEUTRAL_LIGHT)
+    );
   }
 
   if (stateShading === "value_engine" && profile) {
@@ -826,7 +837,8 @@ export function buildAtlasLayers(ctx: LayerBuildContext): Layer[] {
         fontFamily: "Inter, -apple-system, BlinkMacSystemFont, sans-serif",
         fontWeight: 500,
         sizeUnits: "pixels",
-        characterSet: "auto",
+        characterSet: LABEL_CHARACTERS,
+        fontSettings: LABEL_FONT_SETTINGS,
         getPosition: (d) => d.coordinates,
         getText: (d) => d.name,
         getSize: ctx.viewportZoom < 5.2 ? 9 : 10.5,
@@ -927,25 +939,8 @@ export function buildAtlasLayers(ctx: LayerBuildContext): Layer[] {
     }),
   );
 
-  // 4. Macro Bundled Economic Flows
-  const visibleFlows: FlowCurveItem[] = ECONOMIC_FLOWS.filter((f) => {
-    if (!isFlowLayerEnabled(f, ctx.layers)) return false;
-    if (!ctx.showModeledFlows && f.provenance.confidence === "modeled") return false;
-    const focused = isFlowFocused(f.id);
-    if (!focused && !ctx.showAllTiers && ctx.viewportZoom < 5.3 && f.weight < 65) {
-      return false;
-    }
-    return true;
-  }).map((f) => {
-    const src = nodeById.get(f.sourceId);
-    const tgt = nodeById.get(f.targetId);
-    return {
-      ...f,
-      path: getSmoothFlowPath(f),
-      sourceCoords: src ? [src.lng, src.lat] : [0, 0],
-      targetCoords: tgt ? [tgt.lng, tgt.lat] : [0, 0],
-    };
-  });
+  // 4. Macro Bundled Economic Flows — explicitly scoped, never decorative
+  const visibleFlows = selectVisibleFlows(ctx);
 
   if (ctx.flowMode !== "off") {
     deckLayers.push(
@@ -1129,6 +1124,8 @@ export function buildAtlasLayers(ctx: LayerBuildContext): Layer[] {
       fontFamily: "Inter, -apple-system, BlinkMacSystemFont, sans-serif",
       fontWeight: 500,
       sizeUnits: "pixels",
+      characterSet: LABEL_CHARACTERS,
+      fontSettings: LABEL_FONT_SETTINGS,
       getPosition: (d) => [d.lng, d.lat],
       getText: (d) => {
         const short = d.name.split("(")[0]?.trim() ?? d.name;
@@ -1240,6 +1237,8 @@ export function buildAtlasLayers(ctx: LayerBuildContext): Layer[] {
             fontFamily: "Inter, -apple-system, BlinkMacSystemFont, sans-serif",
             fontWeight: 500,
             sizeUnits: "pixels",
+            characterSet: LABEL_CHARACTERS,
+            fontSettings: LABEL_FONT_SETTINGS,
             getPosition: (d) => [d.lng, d.lat],
             getText: (d) => d.name,
             getSize: 10,

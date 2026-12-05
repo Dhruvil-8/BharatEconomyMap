@@ -336,6 +336,20 @@ export type StateShadingMode =
 
 export type FlowDisplayMode = "off" | "static" | "pulse";
 
+/**
+ * How flows are chosen for display. "selected" keeps the map quiet and only
+ * reveals the relationships of the entity you are inspecting; "explore" shows
+ * a bounded, ranked sample for deliberate network overview.
+ */
+export type FlowScope = "selected" | "explore";
+
+export type FlowDomainFilter =
+  | "all"
+  | "resource_to_industry"
+  | "goods_to_gateway"
+  | "talent_to_cluster"
+  | "capital_hq_link";
+
 export type Perspective = "atlas" | "briefs" | "stories";
 export type LensPreset =
   | "all"
@@ -486,30 +500,51 @@ export const TourismSiteSchema = z.object({
 });
 export type TourismSite = z.infer<typeof TourismSiteSchema>;
 
-export interface StateMacroProfile {
-  state_name: string;
-  state_code: string;
-  region: "North" | "West" | "Central" | "East" | "Northeast" | "South" | "Islands";
-  gsdp_lakh_cr: number;
-  per_capita_income_inr: number;
-  agri_gva_pct: number;
-  industry_gva_pct: number;
-  services_gva_pct: number;
-  operational_itis: number;
-  iti_density_per_lakh: number;
-  cold_storage_lakh_mt: number;
-  cold_storage_deficit_pct: number;
-  sez_industrial_parks: number;
-  major_ports_airports: number;
-  re_capacity_gw: number;
-  exports_usd_bn: number;
-  msme_udyam_lakh: number;
-  water_stress_index: number;
-  connectivity_2024: number;
-  connectivity_2030: number;
-  population_density_sqkm: number;
-  urbanization_pct: number;
-  flagship_sector: string;
-  key_bottleneck: string;
-  centroid: { lat: number; lng: number };
-}
+export const RegionSchema = z.enum([
+  "North",
+  "West",
+  "Central",
+  "East",
+  "Northeast",
+  "South",
+  "Islands",
+]);
+
+export const StateMacroProfileSchema = z.object({
+  state_name: z.string().min(1),
+  state_code: z.string().min(1),
+  region: RegionSchema,
+  gsdp_lakh_cr: z.number().finite().positive(),
+  per_capita_income_inr: z.number().finite().positive(),
+  agri_gva_pct: z.number().finite().min(0).max(100),
+  industry_gva_pct: z.number().finite().min(0).max(100),
+  services_gva_pct: z.number().finite().min(0).max(100),
+  operational_itis: z.number().int().nonnegative(),
+  iti_density_per_lakh: z.number().finite().nonnegative(),
+  cold_storage_lakh_mt: z.number().finite().nonnegative(),
+  cold_storage_deficit_pct: z.number().finite().min(0).max(100),
+  sez_industrial_parks: z.number().int().nonnegative(),
+  major_ports_airports: z.number().int().nonnegative(),
+  re_capacity_gw: z.number().finite().nonnegative(),
+  exports_usd_bn: z.number().finite().nonnegative(),
+  msme_udyam_lakh: z.number().finite().nonnegative(),
+  water_stress_index: z.number().finite().min(0).max(100),
+  connectivity_2024: z.number().finite().min(0).max(100),
+  connectivity_2030: z.number().finite().min(0).max(100),
+  population_density_sqkm: z.number().finite().positive(),
+  urbanization_pct: z.number().finite().min(0).max(100),
+  flagship_sector: z.string().min(1),
+  key_bottleneck: z.string().min(1),
+  centroid: z.object({
+    lat: z.number().finite().min(6).max(38),
+    lng: z.number().finite().min(67).max(98),
+  }),
+});
+export type StateMacroProfile = z.infer<typeof StateMacroProfileSchema>;
+
+export const RiverLineSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  coordinates: z.array(z.tuple([z.number(), z.number()])).min(2),
+});
+export type RiverLine = z.infer<typeof RiverLineSchema>;

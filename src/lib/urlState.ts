@@ -4,13 +4,15 @@ import type {
   BasemapMode,
   EduSubFilter,
   FlowDisplayMode,
+  FlowDomainFilter,
+  FlowScope,
   LensPreset,
   Perspective,
   SectorGroup,
   StateShadingMode,
   TourismSubFilter,
 } from "@/lib/schemas";
-import { type ThemeMode, useAtlasStore } from "@/lib/store";
+import { INDIA_DEFAULT_CAMERA, type ThemeMode, useAtlasStore } from "@/lib/store";
 
 const VALID_LENSES = new Set<LensPreset>([
   "all",
@@ -40,6 +42,14 @@ const VALID_SHADING = new Set<StateShadingMode>([
 ]);
 
 const VALID_FLOW_MODES = new Set<FlowDisplayMode>(["off", "static", "pulse"]);
+const VALID_FLOW_SCOPES = new Set<FlowScope>(["selected", "explore"]);
+const VALID_FLOW_DOMAINS = new Set<FlowDomainFilter>([
+  "all",
+  "resource_to_industry",
+  "goods_to_gateway",
+  "talent_to_cluster",
+  "capital_hq_link",
+]);
 
 const VALID_SECTORS = new Set<SectorGroup>([
   "all",
@@ -120,6 +130,10 @@ export function hydrateStateFromUrl() {
     store.setSpatial3DOpen(true);
   }
 
+  if (params.get("research") === "1") {
+    store.setResearchOpen(true);
+  }
+
   const sector = params.get("sector") as SectorGroup | null;
   if (sector && VALID_SECTORS.has(sector)) {
     store.setSectorFilter(sector);
@@ -133,6 +147,34 @@ export function hydrateStateFromUrl() {
   const flowMode = params.get("flows") as FlowDisplayMode | null;
   if (flowMode && VALID_FLOW_MODES.has(flowMode)) {
     store.setFlowMode(flowMode);
+  }
+
+  const flowScope = params.get("fscope") as FlowScope | null;
+  if (flowScope && VALID_FLOW_SCOPES.has(flowScope)) {
+    store.setFlowScope(flowScope);
+  }
+
+  const flowDomain = params.get("fdomain") as FlowDomainFilter | null;
+  if (flowDomain && VALID_FLOW_DOMAINS.has(flowDomain)) {
+    store.setFlowDomain(flowDomain);
+  }
+
+  const flowTopN = Number(params.get("ftop"));
+  if (Number.isFinite(flowTopN) && flowTopN >= 1 && flowTopN <= 50) {
+    store.setFlowTopN(flowTopN);
+  }
+
+  if (params.get("halos") === "0") store.setShowCatalystHalos(false);
+  if (params.get("modeled") === "0") store.setShowModeledFlows(false);
+
+  const compare = params.get("compare");
+  if (compare) {
+    const ids = compare
+      .split(",")
+      .map((id) => id.trim())
+      .filter((id) => nodeById.has(id))
+      .slice(0, 3);
+    if (ids.length > 0) store.setCompareNodes(ids);
   }
 
   const timeline = params.get("timeline");
@@ -149,6 +191,24 @@ export function hydrateStateFromUrl() {
   const chapter = Number(params.get("ch") ?? "0");
   if (story) {
     store.setStoryChapter(story, Number.isNaN(chapter) ? 0 : chapter);
+  }
+
+  const cameraParam = params.get("c");
+  if (cameraParam) {
+    const [lng, lat, zoom, bearing, pitch] = cameraParam.split(",").map(Number);
+    const valid =
+      [lng, lat, zoom, bearing, pitch].every(Number.isFinite) &&
+      lng >= 56 &&
+      lng <= 106 &&
+      lat >= 2 &&
+      lat <= 42 &&
+      zoom >= 3.3 &&
+      zoom <= 12.5;
+    if (valid) {
+      const camera = { lng, lat, zoom, bearing, pitch };
+      store.setCamera(camera);
+      store.flyTo(camera);
+    }
   }
 
   const sel = params.get("sel");
@@ -179,14 +239,36 @@ export function syncUrlFromState() {
   const params = new URLSearchParams();
   params.set("view", s.perspective);
   if (s.lens !== "all") params.set("lens", s.lens);
-  if (s.basemapMode !== "editorial") params.set("basemap", s.basemapMode);
+  if (s.basemapMode !== "terrain") params.set("basemap", s.basemapMode);
   if (s.sectorFilter !== "all") params.set("sector", s.sectorFilter);
   if (s.eduSubFilter !== "all") params.set("edu", s.eduSubFilter);
   if (s.tourismSubFilter !== "all") params.set("tour", s.tourismSubFilter);
   if (s.showAllTiers) params.set("tiers", "all");
   if (s.spatial3DOpen) params.set("3d", "1");
+  if (s.researchOpen) params.set("research", "1");
   if (s.stateShading !== "standard") params.set("shading", s.stateShading);
   if (s.flowMode !== "static") params.set("flows", s.flowMode);
+  if (s.flowScope !== "selected") params.set("fscope", s.flowScope);
+  if (s.flowDomain !== "all") params.set("fdomain", s.flowDomain);
+  if (s.flowTopN !== 15) params.set("ftop", String(s.flowTopN));
+  if (!s.showCatalystHalos) params.set("halos", "0");
+  if (!s.showModeledFlows) params.set("modeled", "0");
+  if (s.compareNodeIds.length > 0) params.set("compare", s.compareNodeIds.join(","));
+  const c = s.camera;
+  if (
+    Math.abs(c.lng - INDIA_DEFAULT_CAMERA.lng) > 0.01 ||
+    Math.abs(c.lat - INDIA_DEFAULT_CAMERA.lat) > 0.01 ||
+    Math.abs(c.zoom - INDIA_DEFAULT_CAMERA.zoom) > 0.01 ||
+    Math.abs((c.bearing ?? 0) - INDIA_DEFAULT_CAMERA.bearing) > 0.5 ||
+    Math.abs((c.pitch ?? 0) - INDIA_DEFAULT_CAMERA.pitch) > 0.5
+  ) {
+    params.set(
+      "c",
+      [c.lng, c.lat, c.zoom, c.bearing ?? 0, c.pitch ?? 0]
+        .map((v) => String(Number(v.toFixed(2))))
+        .join(","),
+    );
+  }
   if (s.theme !== "light") params.set("theme", s.theme);
   if (s.timelineEnabled) {
     params.set("timeline", "1");

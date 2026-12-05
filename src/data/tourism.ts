@@ -2817,9 +2817,9 @@ export const TOURISM_SITES: TourismSite[] = [
     },
     officialLinks: [
       {
-        label: "Dwadasha Jyotirlinga Stotram (Vaidika Vignanam)",
-        url: "https://vignanam.org/hindi/dwadasa-jyotirlinga-stotram.html",
-        kind: "scripture_stotram",
+        label: "Dwadash Jyotirlinga list — Rajasthan Devasthan Dept (gov.in)",
+        url: "https://devasthan.rajasthan.gov.in/jyotirling.asp",
+        kind: "official_tradition_list",
       },
       {
         label: "Shree Somnath Trust (Darshan & Aarti)",
@@ -2860,9 +2860,9 @@ export const TOURISM_SITES: TourismSite[] = [
     },
     officialLinks: [
       {
-        label: "Dwadasha Jyotirlinga Stotram (Vaidika Vignanam)",
-        url: "https://vignanam.org/hindi/dwadasa-jyotirlinga-stotram.html",
-        kind: "scripture_stotram",
+        label: "Dwadash Jyotirlinga list — Rajasthan Devasthan Dept (gov.in)",
+        url: "https://devasthan.rajasthan.gov.in/jyotirling.asp",
+        kind: "official_tradition_list",
       },
       {
         label: "Srisailam Devasthanam Online Seva",
@@ -2903,9 +2903,9 @@ export const TOURISM_SITES: TourismSite[] = [
     },
     officialLinks: [
       {
-        label: "Dwadasha Jyotirlinga Stotram (Vaidika Vignanam)",
-        url: "https://vignanam.org/hindi/dwadasa-jyotirlinga-stotram.html",
-        kind: "scripture_stotram",
+        label: "Dwadash Jyotirlinga list — Rajasthan Devasthan Dept (gov.in)",
+        url: "https://devasthan.rajasthan.gov.in/jyotirling.asp",
+        kind: "official_tradition_list",
       },
       {
         label: "Shri Mahakaleshwar Temple Trust",
@@ -2946,9 +2946,9 @@ export const TOURISM_SITES: TourismSite[] = [
     },
     officialLinks: [
       {
-        label: "Dwadasha Jyotirlinga Stotram (Vaidika Vignanam)",
-        url: "https://vignanam.org/hindi/dwadasa-jyotirlinga-stotram.html",
-        kind: "scripture_stotram",
+        label: "Dwadash Jyotirlinga list — Rajasthan Devasthan Dept (gov.in)",
+        url: "https://devasthan.rajasthan.gov.in/jyotirling.asp",
+        kind: "official_tradition_list",
       },
       {
         label: "Shri Omkareshwar Temple Trust",
@@ -2988,9 +2988,9 @@ export const TOURISM_SITES: TourismSite[] = [
     },
     officialLinks: [
       {
-        label: "Dwadasha Jyotirlinga Stotram (Vaidika Vignanam)",
-        url: "https://vignanam.org/hindi/dwadasa-jyotirlinga-stotram.html",
-        kind: "scripture_stotram",
+        label: "Dwadash Jyotirlinga list — Rajasthan Devasthan Dept (gov.in)",
+        url: "https://devasthan.rajasthan.gov.in/jyotirling.asp",
+        kind: "official_tradition_list",
       },
       {
         label: "Shri Vaijnath Temple Trust, Parli",
@@ -3031,9 +3031,9 @@ export const TOURISM_SITES: TourismSite[] = [
     },
     officialLinks: [
       {
-        label: "Dwadasha Jyotirlinga Stotram (Vaidika Vignanam)",
-        url: "https://vignanam.org/hindi/dwadasa-jyotirlinga-stotram.html",
-        kind: "scripture_stotram",
+        label: "Dwadash Jyotirlinga list — Rajasthan Devasthan Dept (gov.in)",
+        url: "https://devasthan.rajasthan.gov.in/jyotirling.asp",
+        kind: "official_tradition_list",
       },
       {
         label: "Bhimashankar Temple Official Portal",
@@ -3075,9 +3075,9 @@ export const TOURISM_SITES: TourismSite[] = [
     },
     officialLinks: [
       {
-        label: "Dwadasha Jyotirlinga Stotram (Vaidika Vignanam)",
-        url: "https://vignanam.org/hindi/dwadasa-jyotirlinga-stotram.html",
-        kind: "scripture_stotram",
+        label: "Dwadash Jyotirlinga list — Rajasthan Devasthan Dept (gov.in)",
+        url: "https://devasthan.rajasthan.gov.in/jyotirling.asp",
+        kind: "official_tradition_list",
       },
       {
         label: "Ramanathaswamy Temple Official",
@@ -3117,9 +3117,9 @@ export const TOURISM_SITES: TourismSite[] = [
     },
     officialLinks: [
       {
-        label: "Dwadasha Jyotirlinga Stotram (Vaidika Vignanam)",
-        url: "https://vignanam.org/hindi/dwadasa-jyotirlinga-stotram.html",
-        kind: "scripture_stotram",
+        label: "Dwadash Jyotirlinga list — Rajasthan Devasthan Dept (gov.in)",
+        url: "https://devasthan.rajasthan.gov.in/jyotirling.asp",
+        kind: "official_tradition_list",
       },
       {
         label: "Gujarat Tourism Official Portal",
@@ -3160,9 +3160,9 @@ export const TOURISM_SITES: TourismSite[] = [
     },
     officialLinks: [
       {
-        label: "Dwadasha Jyotirlinga Stotram (Vaidika Vignanam)",
-        url: "https://vignanam.org/hindi/dwadasa-jyotirlinga-stotram.html",
-        kind: "scripture_stotram",
+        label: "Dwadash Jyotirlinga list — Rajasthan Devasthan Dept (gov.in)",
+        url: "https://devasthan.rajasthan.gov.in/jyotirling.asp",
+        kind: "official_tradition_list",
       },
       {
         label: "Shri Kashi Vishwanath Temple Trust",
@@ -3202,9 +3202,9 @@ export const TOURISM_SITES: TourismSite[] = [
     },
     officialLinks: [
       {
-        label: "Dwadasha Jyotirlinga Stotram (Vaidika Vignanam)",
-        url: "https://vignanam.org/hindi/dwadasa-jyotirlinga-stotram.html",
-        kind: "scripture_stotram",
+        label: "Dwadash Jyotirlinga list — Rajasthan Devasthan Dept (gov.in)",
+        url: "https://devasthan.rajasthan.gov.in/jyotirling.asp",
+        kind: "official_tradition_list",
       },
       {
         label: "Trimbakeshwar Devasthan Trust",
@@ -3249,9 +3249,9 @@ export const TOURISM_SITES: TourismSite[] = [
     },
     officialLinks: [
       {
-        label: "Dwadasha Jyotirlinga Stotram (Vaidika Vignanam)",
-        url: "https://vignanam.org/hindi/dwadasa-jyotirlinga-stotram.html",
-        kind: "scripture_stotram",
+        label: "Dwadash Jyotirlinga list — Rajasthan Devasthan Dept (gov.in)",
+        url: "https://devasthan.rajasthan.gov.in/jyotirling.asp",
+        kind: "official_tradition_list",
       },
       {
         label: "Badrinath-Kedarnath Temple Committee",
@@ -3291,9 +3291,9 @@ export const TOURISM_SITES: TourismSite[] = [
     },
     officialLinks: [
       {
-        label: "Dwadasha Jyotirlinga Stotram (Vaidika Vignanam)",
-        url: "https://vignanam.org/hindi/dwadasa-jyotirlinga-stotram.html",
-        kind: "scripture_stotram",
+        label: "Dwadash Jyotirlinga list — Rajasthan Devasthan Dept (gov.in)",
+        url: "https://devasthan.rajasthan.gov.in/jyotirling.asp",
+        kind: "official_tradition_list",
       },
       {
         label: "Maharashtra Tourism (MTDC)",
@@ -3337,9 +3337,9 @@ export const TOURISM_SITES: TourismSite[] = [
         kind: "temple_trust",
       },
       {
-        label: "Dwadasha Jyotirlinga Stotram (Vaidika Vignanam)",
-        url: "https://vignanam.org/hindi/dwadasa-jyotirlinga-stotram.html",
-        kind: "scripture_stotram",
+        label: "Dwadash Jyotirlinga list — Rajasthan Devasthan Dept (gov.in)",
+        url: "https://devasthan.rajasthan.gov.in/jyotirling.asp",
+        kind: "official_tradition_list",
       },
       {
         label: "Jharkhand Tourism",
