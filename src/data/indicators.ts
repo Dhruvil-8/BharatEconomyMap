@@ -64,11 +64,12 @@ export const INDICATORS: IndicatorDefinition[] = [
     shortLabel: "PC income",
     group: "Economy",
     unit: "₹ / person",
-    sourceId: "rbi_handbook_states",
+    sourceId: "economic_survey_2025_26",
     asOfYear: 2025,
     status: "observed",
     higherIsBetter: true,
     value: (p) => p.per_capita_income_inr,
+    note: "2024-25 per-capita NSDP (Economic Survey Table 1.11A) where published; states marked NA there (e.g. GJ, GA, SK) retain RBI Handbook 2023-24 values. Full 2016-25 series in NSDP_SERIES_OBSERVATIONS.",
   },
   {
     id: "agri_gva_pct",
@@ -281,8 +282,6 @@ export const INDICATOR_OBSERVATIONS: IndicatorObservation[] = STATE_MACRO_PROFIL
       }),
     ),
 );
-
-export const indicatorById = new Map(INDICATORS.map((item) => [item.id, item]));
 
 export const observationsByMetric = new Map<string, IndicatorObservation[]>();
 for (const observation of INDICATOR_OBSERVATIONS) {

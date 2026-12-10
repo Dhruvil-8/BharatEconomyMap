@@ -9,6 +9,9 @@ PROJECT_PLAN.md
 UPGRADE_PLAN.md
 pdf/
 
+# Raw downloaded source snapshots (regenerate via scripts/ingest + build scripts)
+data/raw/
+
 # Hosting & environment
 .vercel/
 .env

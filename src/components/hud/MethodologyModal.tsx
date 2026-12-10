@@ -1,10 +1,12 @@
 import { ExternalLink, X } from "lucide-react";
 import { DATASET_RELEASE, SOURCES } from "@/data/sources";
+import { computeDataQualityScorecard } from "@/lib/dataQuality";
 import { useAtlasStore } from "@/lib/store";
 
-export function MethodologyModal() {
+function MethodologyModal() {
   const showMethodology = useAtlasStore((s) => s.showMethodology);
   const setShowMethodology = useAtlasStore((s) => s.setShowMethodology);
+  const scorecard = computeDataQualityScorecard();
 
   if (!showMethodology) return null;
 
@@ -68,7 +70,12 @@ export function MethodologyModal() {
                 <strong className="text-[var(--text-primary)]">Modeled:</strong> Inter-regional
                 freight, capital, and campus-to-cluster flows (dashed lines) inferred from facility
                 siting because live node-to-node shipment telemetry is not openly published in
-                India.
+                India. A flow&apos;s <em>linkage</em> may be sourced while its
+                <em> magnitude</em> (weight/volume) stays modeled — each flow carries a separate
+                magnitude status, and only flows backed by a dated numeric observation may be shown
+                as observed/estimated. Node summaries, specializations and rank weights are
+                editorial synthesis; node provenance covers identity, location and named scale
+                figures.
               </li>
               <li>
                 <strong className="text-[var(--text-primary)]">
@@ -85,18 +92,88 @@ export function MethodologyModal() {
               2. Boundaries, Schematic Geometry &amp; Usage Scope
             </h3>
             <p>
-              State boundaries load from a decoupled topology layer (
-              <code className="font-mono-tabular">src/lib/boundaryConfig.ts</code>) using DataMeet
-              India States and Natural Earth landmasses so official Survey of India / BharatMaps
-              vectors can be swapped without code edits. Resource zones, tourism circuits, and
-              corridor lines are generalized editorial geometry for readability, not survey CAD
-              alignments.
+              State and district boundaries load from a decoupled topology layer (
+              <code className="font-mono-tabular">src/lib/boundaryConfig.ts</code>) built by{" "}
+              <code className="font-mono-tabular">scripts/build-boundaries.ts</code> from the
+              official NWIC/GSI district dataset (733 districts; Survey of India is the per-feature
+              source agency), dissolved to the 36 states/UTs. Regional backdrop landmasses are
+              Natural Earth. Resource zones, tourism circuits, and corridor lines are generalized
+              editorial geometry for readability, not survey CAD alignments.
+            </p>
+            <p className="mt-1.5">
+              <strong className="text-[var(--text-primary)]">Basemap credits:</strong> the default{" "}
+              <em>Topo</em> mode uses Esri World Topo Map tiles (© Esri and contributors —
+              attribution shown on the map; free for app embedding, no API key, no share-alike;
+              wholesale tile redistribution/offline extraction is restricted by Esri terms).{" "}
+              <em>Satellite</em> uses Esri World Imagery under the same Esri attribution terms.
+              OpenTopoMap and public-domain SRTM hillshade (AWS Terrain Tiles) were evaluated and
+              not adopted: the former adds a CC-BY-SA share-alike condition beyond attribution, the
+              latter is relief shading without contour/label detail. Source discovery for boundary
+              datasets was assisted by the India Geodata open catalog (CC BY 4.0,
+              github.com/yashveeeeeeer/india-geodata); its Survey of India outline-map PDFs are
+              reference images only and are not used as data.
             </p>
           </section>
 
           <section>
+            <h3 className="mb-1 text-[11px] font-semibold text-[var(--text-primary)] uppercase">
+              3. Dataset Quality Scorecard ({scorecard.version})
+            </h3>
+            <p>
+              Computed from this exact dataset at render time. Gaps are shown, not hidden: most flow
+              magnitudes are modeled ranks, and only a minority of flows link to a dated evidence
+              record.
+            </p>
+            <div className="mt-2 grid grid-cols-2 gap-1.5 text-[11px] sm:grid-cols-3">
+              {[
+                ["Nodes / flows", `${scorecard.totalNodes} / ${scorecard.totalFlows}`],
+                [
+                  "Flows with evidence",
+                  `${scorecard.flowsWithEvidenceIds} (${scorecard.flowsWithEvidencePct}%)`,
+                ],
+                ["Magnitude observed", String(scorecard.flowsByMagnitude.observed)],
+                ["Magnitude estimated", String(scorecard.flowsByMagnitude.estimated)],
+                ["Magnitude modeled", String(scorecard.flowsByMagnitude.modeled)],
+                ["Sourced flows w/o evidence", String(scorecard.sourcedFlowsWithoutEvidence)],
+                ["Evidence records", String(scorecard.evidenceTotal)],
+                [
+                  "Metric / flow observations",
+                  `${scorecard.metricObservations} / ${scorecard.flowObservations}`,
+                ],
+                [
+                  "Sources pinpointed",
+                  `${scorecard.sourcesWithTableRef} of ${scorecard.sourcesTotal} with table ref`,
+                ],
+                ["Stale sources (>3y)", String(scorecard.staleSources)],
+                [
+                  "Indicator years",
+                  scorecard.indicatorYears.length
+                    ? `${Math.min(...scorecard.indicatorYears)}–${Math.max(...scorecard.indicatorYears)}`
+                    : "—",
+                ],
+                [
+                  "State node coverage",
+                  `${scorecard.statesWithNodes}/${scorecard.statesListed} states · min ${scorecard.minNodesPerState} · max ${scorecard.maxNodesPerState}`,
+                ],
+              ].map(([label, value]) => (
+                <div
+                  key={label}
+                  className="rounded border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2 py-1.5"
+                >
+                  <div className="text-[9px] tracking-wide text-[var(--text-muted)] uppercase">
+                    {label}
+                  </div>
+                  <div className="font-mono-tabular font-medium text-[var(--text-primary)]">
+                    {value}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section>
             <h3 className="mb-2 text-[11px] font-semibold text-[var(--text-primary)] uppercase">
-              3. Source Registry ({Object.keys(SOURCES).length} References)
+              4. Source Registry ({Object.keys(SOURCES).length} References)
             </h3>
             <div className="grid gap-2 sm:grid-cols-2">
               {Object.values(SOURCES).map((src) => (
@@ -113,7 +190,13 @@ export function MethodologyModal() {
                   </div>
                   <div className="mt-0.5 text-[10px] text-[var(--text-muted)]">
                     {src.publisher} {src.asOfYear ? `· ${src.asOfYear}` : ""}
+                    {src.accessedAt ? ` · verified ${src.accessedAt}` : ""}
                   </div>
+                  {src.tableRef && (
+                    <div className="mt-0.5 text-[10px] text-[var(--text-secondary)]">
+                      {src.tableRef}
+                    </div>
+                  )}
                 </a>
               ))}
             </div>

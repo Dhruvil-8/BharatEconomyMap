@@ -1,12 +1,8 @@
-import {
-  INDICATOR_OBSERVATIONS,
-  type IndicatorObservation,
-  indicatorById,
-  observationsByMetric,
-} from "@/data/indicators";
+import { type IndicatorObservation, observationsByMetric } from "@/data/indicators";
+import { METRIC_OBSERVATIONS } from "@/data/observations";
 import { stateMacroByCode } from "@/data/stateMacroMetrics";
 import { STATE_PROFILES } from "@/data/states";
-import type { StateMacroProfile } from "@/lib/schemas";
+import type { MetricObservation, StateMacroProfile } from "@/lib/schemas";
 
 export interface CrossSectionPoint {
   geographyId: string;
@@ -36,10 +32,39 @@ export function getCrossSection(metricId: string): CrossSectionPoint[] {
   });
 }
 
-export function getIndicatorSeries(metricId: string, geographyId: string): IndicatorObservation[] {
-  return INDICATOR_OBSERVATIONS.filter(
-    (o) => o.metricId === metricId && o.geographyId === geographyId,
-  ).sort((a, b) => a.year - b.year);
+/** Dated observation series for one subject+metric, sorted by period. */
+export function getMetricSeries(
+  subjectType: MetricObservation["subjectType"],
+  subjectId: string,
+  metric: string,
+): MetricObservation[] {
+  return METRIC_OBSERVATIONS.filter(
+    (o) => o.subjectType === subjectType && o.subjectId === subjectId && o.metric === metric,
+  ).sort((a, b) => a.period.localeCompare(b.period));
+}
+
+export interface SeriesCagr {
+  fromPeriod: string;
+  toPeriod: string;
+  years: number;
+  cagrPct: number;
+}
+
+/** Compound annual growth between the first and last points of a series. */
+export function getSeriesCagr(series: MetricObservation[]): SeriesCagr | null {
+  if (series.length < 2) return null;
+  const startYear = Number(series[0].period.slice(0, 4));
+  const endYear = Number(series[series.length - 1].period.slice(0, 4));
+  const years = endYear - startYear;
+  const first = series[0].value;
+  const last = series[series.length - 1].value;
+  if (!Number.isFinite(years) || years <= 0 || first <= 0 || last <= 0) return null;
+  return {
+    fromPeriod: series[0].period,
+    toPeriod: series[series.length - 1].period,
+    years,
+    cagrPct: ((last / first) ** (1 / years) - 1) * 100,
+  };
 }
 
 function mean(values: number[]): number {
@@ -85,12 +110,36 @@ export interface CorrelationResult {
   n: number;
   pearson: number;
   spearman: number;
+  /** Fisher-z 95% CI for spearman (Fieller 1.06/sqrt(n-3) variance approx). */
+  spearmanCiLo: number;
+  spearmanCiHi: number;
+  /** Two-tailed approximate p-value (normal approximation to the t statistic). */
+  pValueApprox: number;
   directionLabel: string;
 }
 
-export function getCorrelation(metricA: string, metricB: string): CorrelationResult | null {
-  const a = getCrossSection(metricA);
-  const b = getCrossSection(metricB);
+/** Standard normal CDF via the Abramowitz-Stegun erf approximation. */
+function normalCdf(z: number): number {
+  const sign = z < 0 ? -1 : 1;
+  const x = Math.abs(z) / Math.SQRT2;
+  const t = 1 / (1 + 0.3275911 * x);
+  const y =
+    1 -
+    ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) *
+      t *
+      Math.exp(-x * x);
+  return 0.5 * (1 + sign * y);
+}
+
+export function getCorrelation(
+  metricA: string,
+  metricB: string,
+  region?: string,
+): CorrelationResult | null {
+  const aAll = getCrossSection(metricA);
+  const bAll = getCrossSection(metricB);
+  const a = region ? aAll.filter((p) => p.region === region) : aAll;
+  const b = region ? bAll.filter((p) => p.region === region) : bAll;
   const byId = new Map(b.map((point) => [point.geographyId, point.value]));
   const pairs = a
     .filter((point) => byId.has(point.geographyId))
@@ -100,102 +149,76 @@ export function getCorrelation(metricA: string, metricB: string): CorrelationRes
   const xs = pairs.map((p) => p.x);
   const ys = pairs.map((p) => p.y);
   const rho = pearson(rankValues(xs), rankValues(ys));
+  const n = pairs.length;
+
+  const clampedRho = Math.max(-0.999, Math.min(0.999, rho));
+  const z = Math.atanh(clampedRho);
+  const se = n > 3 ? 1.06 / Math.sqrt(n - 3) : 0;
+  const ciLo = se > 0 ? Math.tanh(z - 1.96 * se) : rho;
+  const ciHi = se > 0 ? Math.tanh(z + 1.96 * se) : rho;
+
+  const tStat =
+    Math.abs(rho) >= 1 ? Infinity : rho * Math.sqrt((n - 2) / Math.max(1e-12, 1 - rho * rho));
+  const pValueApprox = Number.isFinite(tStat) ? 2 * (1 - normalCdf(Math.abs(tStat))) : 0;
+
   const strength = Math.abs(rho) >= 0.7 ? "strong" : Math.abs(rho) >= 0.4 ? "moderate" : "weak";
   const direction = rho >= 0 ? "positive" : "negative";
   return {
     metricA,
     metricB,
-    n: pairs.length,
+    n,
     pearson: pearson(xs, ys),
     spearman: rho,
+    spearmanCiLo: ciLo,
+    spearmanCiHi: ciHi,
+    pValueApprox: Math.max(0, Math.min(1, pValueApprox)),
     directionLabel: `${strength} ${direction} association (rank-based)`,
   };
 }
 
-export interface CompositeRow {
+export interface RankDivergenceRow {
   geographyId: string;
   name: string;
   region: string;
-  score: number;
-  components: Record<string, number>;
-}
-
-export interface CompositeResult {
-  rows: CompositeRow[];
-  weights: Record<string, number>;
-  effectiveWeightSum: number;
-  formula: string;
+  valueA: number;
+  valueB: number;
+  rankA: number;
+  rankB: number;
+  gap: number;
 }
 
 /**
- * Transparent weighted z-score index. Inputs are oriented so that a higher
- * component always means a better outcome, then normalised to 0–100.
+ * States whose rank on metric A most disagrees with their rank on metric B
+ * (raw-value ranks within the compared set) — the outliers behind a weak
+ * headline correlation, useful as research leads.
  */
-export function computeCompositeIndex(
-  weights: Record<string, number>,
-  label = "Regional Livability Proxy",
-): CompositeResult {
-  const active = Object.entries(weights).filter(([, weight]) => weight > 0);
-  const weightSum = active.reduce((sum, [, weight]) => sum + weight, 0);
-  const crossSections = new Map(active.map(([metricId]) => [metricId, getCrossSection(metricId)]));
-  const geographyIds = (crossSections.get(active[0]?.[0] ?? "") ?? []).map((p) => p.geographyId);
-  const profiles = new Map(geographyIds.map((id) => [id, stateMacroByCode.get(id)]));
-
-  const stats = new Map<string, { mean: number; sd: number }>();
-  for (const [metricId, points] of crossSections) {
-    const values = points.map((p) => p.value);
-    const m = mean(values);
-    const sd = Math.sqrt(mean(values.map((v) => (v - m) ** 2)));
-    stats.set(metricId, { mean: m, sd });
-  }
-
-  const raw = geographyIds.map((id) => {
-    const components: Record<string, number> = {};
-    let weighted = 0;
-    for (const [metricId, weight] of active) {
-      const point = crossSections.get(metricId)?.find((p) => p.geographyId === id);
-      const stat = stats.get(metricId);
-      const indicator = indicatorById.get(metricId);
-      if (!point || !stat || !indicator) continue;
-      let z = stat.sd === 0 ? 0 : (point.value - stat.mean) / stat.sd;
-      if (!indicator.higherIsBetter) z = -z;
-      components[metricId] = z;
-      weighted += weight * z;
-    }
-    return {
-      geographyId: id,
-      name: STATE_PROFILES[id]?.name ?? profiles.get(id)?.state_name ?? id,
-      region: profiles.get(id)?.region ?? "Unknown",
-      raw: weightSum === 0 ? 0 : weighted / weightSum,
-      components,
-    };
-  });
-
-  const rawValues = raw.map((r) => r.raw);
-  const min = Math.min(...rawValues);
-  const max = Math.max(...rawValues);
-  const spread = max - min;
-  const rows = raw
-    .map((r) => ({
-      geographyId: r.geographyId,
-      name: r.name,
-      region: r.region,
-      score: spread === 0 ? 50 : Math.round(((r.raw - min) / spread) * 100),
-      components: r.components,
+export function getRankDivergence(
+  metricA: string,
+  metricB: string,
+  region?: string,
+  limit = 5,
+): RankDivergenceRow[] {
+  const aAll = getCrossSection(metricA);
+  const bAll = getCrossSection(metricB);
+  const a = region ? aAll.filter((p) => p.region === region) : aAll;
+  const bById = new Map(
+    (region ? bAll.filter((p) => p.region === region) : bAll).map((p) => [p.geographyId, p.value]),
+  );
+  const rows = a.filter((p) => bById.has(p.geographyId));
+  if (rows.length < 3) return [];
+  const ranksA = rankValues(rows.map((p) => p.value));
+  const ranksB = rankValues(rows.map((p) => bById.get(p.geographyId) as number));
+  return rows
+    .map((p, i) => ({
+      geographyId: p.geographyId,
+      name: p.name,
+      region: p.region,
+      valueA: p.value,
+      valueB: bById.get(p.geographyId) as number,
+      rankA: ranksA[i],
+      rankB: ranksB[i],
+      gap: Math.abs(ranksA[i] - ranksB[i]),
     }))
-    .sort((a, b) => b.score - a.score);
-
-  const formula = `${label} = 0–100 normalisation of Σ(weight × z(direction-corrected metric))`;
-  return { rows, weights, effectiveWeightSum: weightSum, formula };
+    .sort((x, y) => y.gap - x.gap)
+    .slice(0, limit);
 }
-
-export const LIVABILITY_WEIGHTS: Record<string, number> = {
-  per_capita_income_inr: 0.18,
-  connectivity_2024: 0.16,
-  water_stress_index: 0.16,
-  iti_density_per_lakh: 0.14,
-  urbanization_pct: 0.1,
-  cold_storage_deficit_pct: 0.1,
-  exports_usd_bn: 0.08,
-  msme_udyam_lakh: 0.08,
-};

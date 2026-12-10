@@ -1,0 +1,32 @@
+name: Monthly data quality monitor
+
+on:
+  schedule:
+    # 05:00 UTC on the 1st of every month
+    - cron: "0 5 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  data-quality:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Validate dataset (scorecard + warnings)
+        run: bun run validate-data
+
+      - name: Probe source links (report only)
+        continue-on-error: true
+        run: bun run check-links

@@ -24,8 +24,8 @@ export class MapErrorBoundary extends Component<Props, State> {
               Interactive Map Unavailable
             </h2>
             <p className="mt-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">
-              WebGL hardware acceleration appears disabled or unsupported in this browser tab.
-              Briefs, data comparison tables, and search remain accessible above.
+              WebGL hardware acceleration appears disabled or unsupported in this browser tab. Data
+              comparison tables and search remain accessible above.
             </p>
           </div>
         </div>

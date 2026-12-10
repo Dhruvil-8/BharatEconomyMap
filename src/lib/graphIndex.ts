@@ -1,21 +1,18 @@
-import { CORRIDOR_BRIEFS } from "@/data/briefs";
 import { INFRA_CORRIDORS } from "@/data/corridors";
 import { EVIDENCE_RECORDS } from "@/data/evidence";
 import { ECONOMIC_FLOWS } from "@/data/flows";
 import { ECONOMIC_NODES } from "@/data/nodes";
-import { FLOW_OBSERVATIONS, METRIC_OBSERVATIONS } from "@/data/observations";
+import { FLOW_OBSERVATIONS } from "@/data/observations";
 import { RESOURCE_BELTS } from "@/data/resourceBelts";
 import { stateMacroByCode } from "@/data/stateMacroMetrics";
 import { getStateProfile, STATE_PROFILES } from "@/data/states";
 import { TOURISM_SITES } from "@/data/tourism";
 import type {
-  CorridorBrief,
   EconomicFlow,
   EconomicNode,
   EvidenceRecord,
   FlowObservation,
   InfraCorridor,
-  MetricObservation,
   ResourceBelt,
   StateMacroProfile,
   StateProfile,
@@ -24,103 +21,14 @@ import type {
 
 export const nodeById = new Map<string, EconomicNode>(ECONOMIC_NODES.map((n) => [n.id, n]));
 export const tourismById = new Map<string, TourismSite>(TOURISM_SITES.map((t) => [t.id, t]));
-export const flowById = new Map<string, EconomicFlow>(ECONOMIC_FLOWS.map((f) => [f.id, f]));
 export const corridorById = new Map<string, InfraCorridor>(INFRA_CORRIDORS.map((c) => [c.id, c]));
 export const beltById = new Map<string, ResourceBelt>(RESOURCE_BELTS.map((b) => [b.id, b]));
 export const evidenceById = new Map<string, EvidenceRecord>(EVIDENCE_RECORDS.map((e) => [e.id, e]));
-export const briefById = new Map<string, CorridorBrief>(CORRIDOR_BRIEFS.map((b) => [b.id, b]));
 export const flowObsByFlowId = new Map<string, FlowObservation[]>(
   ECONOMIC_FLOWS.map((f) => [f.id, []]),
 );
 for (const fo of FLOW_OBSERVATIONS) {
   flowObsByFlowId.get(fo.economicFlowId)?.push(fo);
-}
-
-export function getObservationsForSubject(
-  subjectType: MetricObservation["subjectType"],
-  subjectId: string,
-): MetricObservation[] {
-  return METRIC_OBSERVATIONS.filter(
-    (m) => m.subjectType === subjectType && m.subjectId === subjectId,
-  );
-}
-
-export function getBriefForEntity(
-  kind: "node" | "corridor" | "state",
-  id: string,
-): CorridorBrief | null {
-  return (
-    CORRIDOR_BRIEFS.find((b) => {
-      if (kind === "node") {
-        return b.primaryNodeIds.includes(id) || b.gatewayNodeIds.includes(id);
-      }
-      if (kind === "corridor") {
-        return b.corridorIds.includes(id);
-      }
-      return b.stateCodes.includes(id);
-    }) ?? null
-  );
-}
-
-export interface BriefBundle {
-  brief: CorridorBrief;
-  primaryNodes: EconomicNode[];
-  gatewayNodes: EconomicNode[];
-  corridors: InfraCorridor[];
-  connectedFlows: EconomicFlow[];
-  flowObservations: FlowObservation[];
-  metrics: MetricObservation[];
-  evidence: EvidenceRecord[];
-}
-
-export function getBriefBundle(briefId: string): BriefBundle | null {
-  const brief = briefById.get(briefId);
-  if (!brief) return null;
-
-  const primaryNodes = brief.primaryNodeIds
-    .map((id) => nodeById.get(id))
-    .filter((n): n is EconomicNode => Boolean(n));
-  const gatewayNodes = brief.gatewayNodeIds
-    .map((id) => nodeById.get(id))
-    .filter((n): n is EconomicNode => Boolean(n));
-  const corridors = brief.corridorIds
-    .map((id) => corridorById.get(id))
-    .filter((c): c is InfraCorridor => Boolean(c));
-
-  const primarySet = new Set(brief.primaryNodeIds);
-  const connectedFlows = ECONOMIC_FLOWS.filter(
-    (f) => primarySet.has(f.sourceId) || primarySet.has(f.targetId),
-  );
-  const flowIdSet = new Set(connectedFlows.map((f) => f.id));
-  const flowObservations = FLOW_OBSERVATIONS.filter((fo) => flowIdSet.has(fo.economicFlowId));
-
-  const entityIdSet = new Set<string>([
-    ...brief.primaryNodeIds,
-    ...brief.gatewayNodeIds,
-    ...brief.corridorIds,
-    ...brief.stateCodes,
-    brief.id,
-  ]);
-  const metrics = METRIC_OBSERVATIONS.filter((m) => entityIdSet.has(m.subjectId));
-
-  const evIdSet = new Set<string>(brief.evidenceIds);
-  for (const m of metrics) evIdSet.add(m.evidenceId);
-  for (const fo of flowObservations) evIdSet.add(fo.evidenceId);
-
-  const evidence = [...evIdSet]
-    .map((id) => evidenceById.get(id))
-    .filter((e): e is EvidenceRecord => Boolean(e));
-
-  return {
-    brief,
-    primaryNodes,
-    gatewayNodes,
-    corridors,
-    connectedFlows,
-    flowObservations,
-    metrics,
-    evidence,
-  };
 }
 
 export function getComparableMatrixRows() {
@@ -292,7 +200,7 @@ export function getConnectedHighlights(selected: SelectedEntity | null) {
 }
 
 export interface SearchCandidate {
-  kind: SelectedEntity["kind"] | "brief";
+  kind: SelectedEntity["kind"];
   id: string;
   title: string;
   subtitle: string;
@@ -324,16 +232,6 @@ export const SEARCH_INDEX: SearchCandidate[] = [
       `${n.name} ${n.regionLabel} ${n.stateCode} ${n.sector} ${n.specializations.join(" ")} ${(n.anchorOrganizations ?? []).join(" ")}`.toLowerCase(),
     lat: n.lat,
     lng: n.lng,
-  })),
-  ...CORRIDOR_BRIEFS.map((b) => ({
-    kind: "brief" as const,
-    id: b.id,
-    title: b.title,
-    subtitle: `Corridor Brief · ${b.sectorLabel}`,
-    keywords:
-      `${b.title} ${b.shortLabel} ${b.sectorLabel} ${b.stateCodes.join(" ")} ${b.takeaway.conclusion}`.toLowerCase(),
-    lng: b.camera.lng,
-    lat: b.camera.lat,
   })),
   ...INFRA_CORRIDORS.map((c) => {
     const mid = c.coordinates[Math.floor(c.coordinates.length / 2)];

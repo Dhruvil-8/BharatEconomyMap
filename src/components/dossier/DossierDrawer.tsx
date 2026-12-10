@@ -1,23 +1,16 @@
 import { AnimatePresence, motion } from "framer-motion";
-import {
-  ArrowRight,
-  Building2,
-  FileText,
-  GitCompare,
-  GraduationCap,
-  MapPin,
-  Route,
-  X,
-} from "lucide-react";
+import { ArrowRight, Building2, GitCompare, GraduationCap, MapPin, Route, X } from "lucide-react";
 import { useEffect, useState } from "react";
+import { ConfidenceBadge, SourcesFooter } from "@/components/dossier/SourcesFooter";
+import { ValueFlowSchematic } from "@/components/dossier/ValueFlowSchematic";
 import {
   EvidenceInspectorCard,
   MeasurementStatusBadge,
-} from "@/components/briefs/EvidenceInspector";
-import { ConfidenceBadge, SourcesFooter } from "@/components/dossier/SourcesFooter";
-import { ValueFlowSchematic } from "@/components/dossier/ValueFlowSchematic";
+} from "@/components/evidence/EvidenceInspector";
+import { NODE_DISTRICTS } from "@/data/nodeDistricts";
 import { ECONOMIC_NODES } from "@/data/nodes";
 import { METRIC_OBSERVATIONS } from "@/data/observations";
+import { GRAPH_ANALYTICS } from "@/lib/graphAnalytics";
 import {
   beltById,
   beltsByNode,
@@ -25,13 +18,13 @@ import {
   corridorsByNode,
   evidenceById,
   flowObsByFlowId,
-  getBriefForEntity,
   getStateInsights,
   incomingFlowsByNode,
   nodeById,
   outgoingFlowsByNode,
   tourismById,
 } from "@/lib/graphIndex";
+import { getMetricSeries, getSeriesCagr } from "@/lib/indicators";
 import type { EconomicNode } from "@/lib/schemas";
 import { useAtlasStore } from "@/lib/store";
 
@@ -70,7 +63,7 @@ function getNearbyHubs(lat: number, lng: number, excludeId?: string, maxKm = 250
     .slice(0, 5);
 }
 
-export function DossierDrawer() {
+function DossierDrawer() {
   const selected = useAtlasStore((s) => s.selected);
   const perspective = useAtlasStore((s) => s.perspective);
   const timelineYear = useAtlasStore((s) => s.timelineYear);
@@ -79,7 +72,6 @@ export function DossierDrawer() {
 
   const setSelected = useAtlasStore((s) => s.setSelected);
   const toggleCompareNode = useAtlasStore((s) => s.toggleCompareNode);
-  const openBrief = useAtlasStore((s) => s.openBrief);
   const flyTo = useAtlasStore((s) => s.flyTo);
 
   const [tab, setTab] = useState<"overview" | "evidence">("overview");
@@ -95,11 +87,6 @@ export function DossierDrawer() {
   const tourism = selected.kind === "tourism" ? tourismById.get(selected.id) : null;
   const stateInsights =
     selected.kind === "state" ? getStateInsights(selected.id, selected.name ?? selected.id) : null;
-  const linkedBrief =
-    selected.kind === "node" || selected.kind === "corridor" || selected.kind === "state"
-      ? getBriefForEntity(selected.kind, selected.id)
-      : null;
-
   const subjectMetrics = METRIC_OBSERVATIONS.filter((m) => m.subjectId === selected.id);
   const nodeFlowObs = node
     ? [
@@ -217,17 +204,6 @@ export function DossierDrawer() {
                   Evidence ({linkedEvidence.length})
                 </button>
               </div>
-
-              {linkedBrief && (
-                <button
-                  type="button"
-                  onClick={() => openBrief(linkedBrief.id)}
-                  className="inline-flex items-center gap-1 rounded-full border border-[var(--pillar-city)]/40 bg-[var(--pillar-city)]/10 px-2.5 py-0.5 text-[10px] font-medium text-[var(--pillar-city)] hover:bg-[var(--pillar-city)]/18"
-                >
-                  <FileText className="h-3 w-3" />
-                  <span>Open {linkedBrief.shortLabel} Brief</span>
-                </button>
-              )}
             </div>
           </div>
 
@@ -276,9 +252,9 @@ export function DossierDrawer() {
                 </div>
               ) : (
                 <div className="rounded-lg border border-dashed border-[var(--border-hairline)] p-3 text-xs text-[var(--text-secondary)]">
-                  Normalized observation claims are currently published for the four flagship
-                  corridors (`Chennai–Hosur`, `Pune–Chakan`, `Gujarat–WDFC`, and `Eastern Steel`).
-                  General provenance for this entity is documented below.
+                  No normalized dated observation is published for this entity yet. Its identity,
+                  location and named scale figures rely on the general provenance documented below;
+                  treat unattributed magnitudes as editorial ranks, not measurements.
                 </div>
               )}
 
@@ -466,6 +442,77 @@ export function DossierDrawer() {
                       </div>
                     </div>
                   )}
+
+                  {(() => {
+                    const series = getMetricSeries(
+                      "state",
+                      stateInsights.profile.code,
+                      "Per Capita NSDP (current prices)",
+                    );
+                    if (series.length < 2) return null;
+                    const cagr = getSeriesCagr(series);
+                    const values = series.map((o) => o.value);
+                    const min = Math.min(...values);
+                    const max = Math.max(...values);
+                    const width = 300;
+                    const height = 56;
+                    const pad = 5;
+                    const points = series
+                      .map((o, i) => {
+                        const x = pad + (i / Math.max(1, series.length - 1)) * (width - pad * 2);
+                        const y =
+                          height -
+                          pad -
+                          ((o.value - min) / Math.max(1, max - min)) * (height - pad * 2);
+                        return `${x.toFixed(1)},${y.toFixed(1)}`;
+                      })
+                      .join(" ");
+                    return (
+                      <div>
+                        <h3 className="mb-1.5 text-[10px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
+                          Per-Capita NSDP Trend (Economic Survey)
+                        </h3>
+                        <div className="rounded-md border border-[var(--border-panel)] bg-[var(--bg-subtle)] p-3">
+                          <svg
+                            viewBox={`0 0 ${width} ${height}`}
+                            className="w-full"
+                            role="img"
+                            aria-label={`Per capita NSDP trend for ${stateInsights.profile.name}, ${series[0].period} to ${series[series.length - 1].period}`}
+                          >
+                            <polyline
+                              points={points}
+                              fill="none"
+                              stroke="var(--pillar-city)"
+                              strokeWidth="1.8"
+                            />
+                            {series.map((o, i) => {
+                              const x =
+                                pad + (i / Math.max(1, series.length - 1)) * (width - pad * 2);
+                              const y =
+                                height -
+                                pad -
+                                ((o.value - min) / Math.max(1, max - min)) * (height - pad * 2);
+                              return (
+                                <circle key={o.id} cx={x} cy={y} r="2.4" fill="var(--pillar-city)">
+                                  <title>{`${o.period}: ₹${o.value.toLocaleString("en-IN")}`}</title>
+                                </circle>
+                              );
+                            })}
+                          </svg>
+                          <div className="font-mono-tabular mt-1 flex items-center justify-between text-[10px] text-[var(--text-muted)]">
+                            <span>
+                              {series[0].period} ₹{series[0].value.toLocaleString("en-IN")}
+                            </span>
+                            <span>
+                              {series[series.length - 1].period} ₹
+                              {series[series.length - 1].value.toLocaleString("en-IN")}
+                              {cagr ? ` · CAGR ${cagr.cagrPct.toFixed(1)}% (derived)` : ""}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()}
 
                   <div>
                     <h3 className="mb-1.5 flex items-center gap-1.5 text-[10px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
@@ -825,6 +872,7 @@ function NodeDossierBody({
 }) {
   const incoming = incomingFlowsByNode.get(node.id) ?? [];
   const outgoing = outgoingFlowsByNode.get(node.id) ?? [];
+  const graphProfile = GRAPH_ANALYTICS.get(node.id);
   const corridors = corridorsByNode.get(node.id) ?? [];
   const belts = beltsByNode.get(node.id) ?? [];
 
@@ -897,6 +945,13 @@ function NodeDossierBody({
             <div className="font-medium text-[var(--text-primary)]">{node.regionLabel}</div>
           </div>
           <div>
+            <div className="text-[10px] text-[var(--text-muted)] uppercase">District (NWIC)</div>
+            <div className="font-medium text-[var(--text-primary)]">
+              {NODE_DISTRICTS[node.id]?.district ?? "—"}
+              {NODE_DISTRICTS[node.id]?.approximate ? " (nearest)" : ""}
+            </div>
+          </div>
+          <div>
             <div className="text-[10px] text-[var(--text-muted)] uppercase">Coordinates</div>
             <div className="font-mono-tabular text-[var(--text-primary)]">
               {node.lat.toFixed(2)}N, {node.lng.toFixed(2)}E
@@ -940,6 +995,63 @@ function NodeDossierBody({
         </h3>
         <ValueFlowSchematic centerNode={node} incoming={incoming} outgoing={outgoing} />
       </div>
+
+      {graphProfile && (
+        <div>
+          <h3 className="mb-1.5 text-[10px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
+            Network Position (derived)
+          </h3>
+          <div className="space-y-1.5 rounded-md border border-[var(--border-panel)] bg-[var(--bg-subtle)] p-3 text-[11px]">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[var(--text-muted)]">Connectivity in pillar</span>
+              <span className="font-mono-tabular font-medium text-[var(--text-primary)]">
+                {graphProfile.weightedDegreePercentileInPillar}th percentile ·{" "}
+                {graphProfile.inDegree} in / {graphProfile.outDegree} out mapped
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[var(--text-muted)]">Bridging role</span>
+              <span className="font-mono-tabular font-medium text-[var(--text-primary)]">
+                {graphProfile.betweennessPercentile}th percentile nationally
+              </span>
+            </div>
+            {graphProfile.gatewayOutShare > 0 && (
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[var(--text-muted)]">Gateway-typed outflow</span>
+                <span className="font-mono-tabular font-medium text-[var(--text-primary)]">
+                  {Math.round(graphProfile.gatewayOutShare * 100)}% of mapped outgoing weight
+                </span>
+              </div>
+            )}
+            {graphProfile.concentration && (
+              <p className="rounded border border-amber-500/25 bg-amber-500/5 p-2 text-[10px] leading-relaxed text-[var(--text-secondary)]">
+                Concentration in the editorial graph:{" "}
+                {Math.round(
+                  ((graphProfile.concentration === "downstream"
+                    ? graphProfile.topDownstream[0]?.share
+                    : graphProfile.topUpstream[0]?.share) ?? 0) * 100,
+                )}
+                % of {graphProfile.concentration === "downstream" ? "outgoing" : "incoming"} weight
+                runs through{" "}
+                {nodeById
+                  .get(
+                    graphProfile.concentration === "downstream"
+                      ? (graphProfile.topDownstream[0]?.nodeId ?? "")
+                      : (graphProfile.topUpstream[0]?.nodeId ?? ""),
+                  )
+                  ?.name.split("(")[0]
+                  ?.trim() ?? "one neighbor"}
+                . Treat as a research prompt about single-link dependence, not a measured
+                bottleneck.
+              </p>
+            )}
+            <p className="text-[10px] text-[var(--text-muted)]">
+              Computed from the mapped editorial flow graph; weights are display ranks, not measured
+              shipment volumes.
+            </p>
+          </div>
+        </div>
+      )}
 
       {(() => {
         const nearby = getNearbyHubs(node.lat, node.lng, node.id, 180);

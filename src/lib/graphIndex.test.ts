@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { CORRIDOR_BRIEFS } from "@/data/briefs";
 import { INFRA_CORRIDORS } from "@/data/corridors";
 import { EVIDENCE_RECORDS } from "@/data/evidence";
 import { ECONOMIC_FLOWS } from "@/data/flows";
@@ -10,8 +9,6 @@ import { STORIES } from "@/data/stories";
 import {
   computeHeadlineFinding,
   corridorsByNode,
-  getBriefBundle,
-  getBriefForEntity,
   getComparableMatrixRows,
   getConnectedHighlights,
   getStateInsights,
@@ -34,7 +31,6 @@ describe("India Spatial Flow Atlas graph integrity", () => {
     expect(INFRA_CORRIDORS.length).toBeGreaterThanOrEqual(12);
     expect(RESOURCE_BELTS.length).toBeGreaterThanOrEqual(8);
     expect(STORIES.length).toBe(5);
-    expect(CORRIDOR_BRIEFS.length).toBe(4);
     expect(EVIDENCE_RECORDS.length).toBeGreaterThan(12);
     expect(METRIC_OBSERVATIONS.length).toBeGreaterThan(15);
     expect(FLOW_OBSERVATIONS.length).toBeGreaterThan(5);
@@ -97,25 +93,21 @@ describe("India Spatial Flow Atlas graph integrity", () => {
     expect(getStateInsights("MP", "Madhya Pradesh").profile.topCropsLabel).toContain("Pulses");
   });
 
-  it("resolves all 4 industrial & mineral corridor briefs, comparable rows, and enforces provenance schemas", () => {
-    for (const b of CORRIDOR_BRIEFS) {
-      const bundle = getBriefBundle(b.id);
-      expect(bundle).not.toBeNull();
-      expect(bundle?.primaryNodes.length).toBeGreaterThan(0);
-      expect(bundle?.metrics.length).toBeGreaterThan(2);
-      expect(bundle?.evidence.length).toBeGreaterThan(2);
-      expect(bundle?.connectedFlows.length).toBeGreaterThan(1);
-    }
-
-    expect(getBriefForEntity("node", "ind_chennai_hosur_auto")?.id).toBe(
-      "brief_chennai_hosur_corridor",
-    );
-    expect(getBriefForEntity("node", "ind_pune_chakan_auto")?.id).toBe("brief_pune_chakan_jnpt");
-    expect(getBriefForEntity("node", "ind_sanand_auto_semi")?.id).toBe("brief_gujarat_wdfc_export");
-    expect(getBriefForEntity("node", "res_bailadila_bhilai_cg")?.id).toBe(
-      "brief_eastern_minerals_steel",
-    );
+  it("exposes comparable rows, enforces provenance schemas, and normalizes field-level honesty", () => {
     expect(getComparableMatrixRows().length).toBeGreaterThanOrEqual(7);
+
+    // Field-level honesty: every node carries an editorialNote boundary and
+    // every flow carries a magnitudeStatus + methodNote after normalization.
+    for (const node of ECONOMIC_NODES) {
+      expect(node.editorialNote?.length).toBeGreaterThan(10);
+    }
+    for (const flow of ECONOMIC_FLOWS) {
+      expect(flow.magnitudeStatus).toBeDefined();
+      expect(flow.provenance.methodNote?.length).toBeGreaterThan(10);
+      if (flow.magnitudeStatus === "observed" || flow.magnitudeStatus === "estimated") {
+        expect(flow.evidenceIds?.length).toBeGreaterThan(0);
+      }
+    }
 
     const invalidDateEv = EvidenceRecordSchema.safeParse({
       id: "evid_bad",
@@ -143,7 +135,7 @@ describe("India Spatial Flow Atlas graph integrity", () => {
     });
     expect(missingUnitObs.success).toBe(false);
 
-    useAtlasStore.getState().openBrief("brief_pune_chakan_jnpt");
+    useAtlasStore.getState().setStoryChapter("story_resource_to_port", 1);
     useAtlasStore.getState().setStateShading("sfurti_clusters");
     useAtlasStore.getState().resetToDefault();
     const after = useAtlasStore.getState();

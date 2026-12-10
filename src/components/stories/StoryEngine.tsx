@@ -1,16 +1,15 @@
-import { ArrowRight, ChevronLeft, ChevronRight, Compass, FileText } from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight, Compass } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { SOURCES } from "@/data/sources";
 import { STORIES } from "@/data/stories";
 import { useAtlasStore } from "@/lib/store";
 
-export function StoryEngine() {
+function StoryEngine() {
   const perspective = useAtlasStore((s) => s.perspective);
   const activeStoryId = useAtlasStore((s) => s.activeStoryId);
   const activeChapterIndex = useAtlasStore((s) => s.activeChapterIndex);
 
   const setStoryChapter = useAtlasStore((s) => s.setStoryChapter);
-  const openBrief = useAtlasStore((s) => s.openBrief);
   const setLens = useAtlasStore((s) => s.setLens);
   const setTimelineEnabled = useAtlasStore((s) => s.setTimelineEnabled);
   const setTimelineYear = useAtlasStore((s) => s.setTimelineYear);
@@ -166,16 +165,6 @@ export function StoryEngine() {
         </div>
 
         <div className="flex items-center gap-1.5">
-          {chapter?.briefId && (
-            <button
-              type="button"
-              onClick={() => chapter.briefId && openBrief(chapter.briefId)}
-              className="inline-flex items-center gap-1 rounded border border-[var(--pillar-city)]/40 bg-[var(--pillar-city)]/10 px-2.5 py-1.5 text-[11px] font-medium text-[var(--pillar-city)] hover:bg-[var(--pillar-city)]/18"
-            >
-              <FileText className="h-3.5 w-3.5" />
-              <span>Open Brief</span>
-            </button>
-          )}
           <button
             type="button"
             onClick={exploreOnMap}

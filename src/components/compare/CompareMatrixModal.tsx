@@ -1,15 +1,15 @@
-import { ArrowRight, FileSearch, GitCompare, X } from "lucide-react";
+import { FileSearch, GitCompare, X } from "lucide-react";
 import { useState } from "react";
 import {
   EvidenceInspectorCard,
   MeasurementStatusBadge,
-} from "@/components/briefs/EvidenceInspector";
+} from "@/components/evidence/EvidenceInspector";
 import { METRIC_OBSERVATIONS } from "@/data/observations";
 import { STATE_PROFILES } from "@/data/states";
 import {
   corridorsByNode,
   evidenceById,
-  getBriefForEntity,
+  flowObsByFlowId,
   getComparableMatrixRows,
   incomingFlowsByNode,
   nodeById,
@@ -17,12 +17,6 @@ import {
 } from "@/lib/graphIndex";
 import type { EconomicNode } from "@/lib/schemas";
 import { useAtlasStore } from "@/lib/store";
-
-const INDUSTRIAL_COMPARISON_PRESET = [
-  "ind_chennai_hosur_auto",
-  "ind_pune_chakan_auto",
-  "ind_sanand_auto_semi",
-];
 
 function findComparableObservation(node: EconomicNode, comparisonKey: string) {
   const stateObs = METRIC_OBSERVATIONS.find(
@@ -49,13 +43,11 @@ function findComparableObservation(node: EconomicNode, comparisonKey: string) {
   );
 }
 
-export function CompareMatrixModal() {
+function CompareMatrixModal() {
   const compareMatrixOpen = useAtlasStore((s) => s.compareMatrixOpen);
   const compareNodeIds = useAtlasStore((s) => s.compareNodeIds);
   const setCompareMatrixOpen = useAtlasStore((s) => s.setCompareMatrixOpen);
-  const setCompareNodes = useAtlasStore((s) => s.setCompareNodes);
   const toggleCompareNode = useAtlasStore((s) => s.toggleCompareNode);
-  const openBrief = useAtlasStore((s) => s.openBrief);
 
   const [inspectedEvidenceId, setInspectedEvidenceId] = useState<string | null>(null);
 
@@ -73,7 +65,7 @@ export function CompareMatrixModal() {
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-3 backdrop-blur-[2px] sm:p-5"
       role="dialog"
       aria-modal="true"
-      aria-label="Corridor evidence comparison matrix"
+      aria-label="Evidence comparison matrix"
       onClick={() => setCompareMatrixOpen(false)}
     >
       <div
@@ -92,13 +84,6 @@ export function CompareMatrixModal() {
           </div>
 
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setCompareNodes(INDUSTRIAL_COMPARISON_PRESET)}
-              className="rounded border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
-            >
-              Load 3 Export Hubs
-            </button>
             <button
               type="button"
               onClick={() => setCompareMatrixOpen(false)}
@@ -120,8 +105,7 @@ export function CompareMatrixModal() {
 
           {nodes.length === 0 ? (
             <div className="rounded-lg border border-dashed border-[var(--border-hairline)] p-6 text-center text-xs text-[var(--text-muted)]">
-              No hubs selected yet. Load the 3 major industrial &amp; export hubs or click Compare
-              on any hub in the Atlas.
+              No hubs selected yet. Click Compare on any hub in the Atlas to pin it here (up to 3).
             </div>
           ) : (
             <div className="overflow-x-auto rounded-lg border border-[var(--border-panel)]">
@@ -291,11 +275,9 @@ export function CompareMatrixModal() {
                       const planned = (corridorsByNode.get(node.id) ?? []).filter(
                         (c) => c.status !== "operational",
                       );
-                      const brief = getBriefForEntity("node", node.id);
-                      const horizonItems = brief?.whatChanged.through2030 ?? [];
                       return (
                         <td key={node.id} className="px-3 py-2.5 align-top">
-                          {planned.length === 0 && horizonItems.length === 0 ? (
+                          {planned.length === 0 ? (
                             <span className="text-[10px] text-[var(--text-muted)]">
                               None tagged on node timeline
                             </span>
@@ -307,14 +289,6 @@ export function CompareMatrixModal() {
                                     {c.commissionedYear ?? "Planned"}:
                                   </span>{" "}
                                   {c.name.split("(")[0]?.trim()}
-                                </li>
-                              ))}
-                              {horizonItems.map((hi) => (
-                                <li key={hi.label} className="text-[10px]">
-                                  <span className="font-semibold text-[var(--pillar-pipeline)]">
-                                    {hi.period}:
-                                  </span>{" "}
-                                  {hi.label}
                                 </li>
                               ))}
                             </ul>
@@ -329,32 +303,30 @@ export function CompareMatrixModal() {
                       scope="row"
                       className="bg-[var(--bg-subtle)]/50 px-3 py-2.5 align-top font-semibold text-[var(--text-secondary)]"
                     >
-                      Evidence Coverage &amp; Brief
+                      Evidence Coverage
                     </th>
                     {nodes.map((node) => {
-                      const brief = getBriefForEntity("node", node.id);
+                      const nodeMetrics = METRIC_OBSERVATIONS.filter(
+                        (m) => m.subjectType === "node" && m.subjectId === node.id,
+                      );
+                      const evidenceIds = new Set(nodeMetrics.map((m) => m.evidenceId));
+                      const connectedFlows = [
+                        ...(incomingFlowsByNode.get(node.id) ?? []),
+                        ...(outgoingFlowsByNode.get(node.id) ?? []),
+                      ];
+                      for (const f of connectedFlows) {
+                        for (const id of f.evidenceIds ?? []) evidenceIds.add(id);
+                        for (const fo of flowObsByFlowId.get(f.id) ?? [])
+                          evidenceIds.add(fo.evidenceId);
+                      }
                       return (
                         <td key={node.id} className="px-3 py-2.5 align-top">
-                          {brief ? (
-                            <div className="space-y-1.5">
-                              <div className="text-[10px] text-[var(--text-secondary)]">
-                                {brief.evidenceIds.length} verified records ·{" "}
-                                {brief.dataGaps.length} noted data gaps
-                              </div>
-                              <button
-                                type="button"
-                                onClick={() => openBrief(brief.id)}
-                                className="inline-flex items-center gap-1 rounded bg-[var(--text-primary)] px-2 py-1 text-[10px] font-medium text-[var(--bg-panel-solid)] hover:opacity-90"
-                              >
-                                <span>Open {brief.shortLabel} Brief</span>
-                                <ArrowRight className="h-3 w-3" />
-                              </button>
-                            </div>
-                          ) : (
-                            <span className="text-[10px] text-[var(--text-muted)]">
-                              Hub dossier provenance only (outside initial brief verticals)
-                            </span>
-                          )}
+                          <div className="text-[10px] text-[var(--text-secondary)]">
+                            {evidenceIds.size} evidence record(s) · {nodeMetrics.length} dated
+                            metric observation(s) ·{" "}
+                            {connectedFlows.filter((f) => f.evidenceIds?.length).length}/
+                            {connectedFlows.length} flows evidence-linked
+                          </div>
                         </td>
                       );
                     })}

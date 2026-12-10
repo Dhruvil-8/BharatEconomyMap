@@ -16,7 +16,7 @@ import type {
 
 export type ThemeMode = "light" | "dark";
 
-export interface CameraTarget {
+interface CameraTarget {
   lng: number;
   lat: number;
   zoom: number;
@@ -67,144 +67,106 @@ export const ALL_LAYERS_ON: LayerState = {
   rivers: true,
 };
 
+const TOURISM_SUB_ALL_LENSES: ReadonlySet<LensPreset> = new Set([
+  "resources",
+  "industry_freight",
+  "education_talent",
+  "skills",
+  "tourism",
+  "tourism_skills",
+  "infra_evolution",
+]);
+
+/**
+ * Per-lens diffs from ALL_LAYERS_ON (plus TOURISM_SUB_ALL for the lenses
+ * above). Each override lists only fields that differ from the base, which
+ * keeps the eight lens presets auditable at a glance. Behavior is pinned
+ * by an equivalence snapshot in scripts/__lens-snapshot.ts during refactors.
+ */
+const LENS_OVERRIDES: Partial<Record<LensPreset, Partial<LayerState>>> = {
+  resources: {
+    itGccHubs: false,
+    educationInstitutes: false,
+    flowTalentToCluster: false,
+    flowCapitalHq: false,
+    corridorsExpresswaysDfc: false,
+    corridorsPipeline2030: false,
+  },
+  industry_freight: {
+    resourceBelts: false,
+    educationInstitutes: false,
+    flowTalentToCluster: false,
+    corridorsRailFoundation: false,
+    rivers: false,
+  },
+  education_talent: {
+    resourceBelts: false,
+    resourceHubs: false,
+    flowResourceToIndustry: false,
+    flowGoodsToGateway: false,
+    corridorsRailFoundation: false,
+    corridorsExpresswaysDfc: false,
+    corridorsPipeline2030: false,
+    rivers: false,
+  },
+  skills: {
+    resourceBelts: false,
+    resourceHubs: false,
+    itGccHubs: false,
+    flowResourceToIndustry: false,
+    flowGoodsToGateway: false,
+    flowCapitalHq: false,
+    corridorsRailFoundation: false,
+    corridorsExpresswaysDfc: false,
+    corridorsPipeline2030: false,
+    rivers: false,
+  },
+  tourism: {
+    resourceBelts: false,
+    tourismCircuits: true,
+    resourceHubs: false,
+    industryClusters: false,
+    itGccHubs: false,
+    educationInstitutes: false,
+    flowResourceToIndustry: false,
+    flowGoodsToGateway: false,
+    flowTalentToCluster: false,
+    flowCapitalHq: false,
+    corridorsRailFoundation: false,
+    corridorsExpresswaysDfc: false,
+    corridorsPipeline2030: false,
+  },
+  tourism_skills: {
+    resourceBelts: false,
+    tourismCircuits: true,
+    resourceHubs: false,
+    itGccHubs: false,
+    flowResourceToIndustry: false,
+    flowGoodsToGateway: false,
+    flowCapitalHq: false,
+    corridorsRailFoundation: false,
+    corridorsExpresswaysDfc: false,
+    corridorsPipeline2030: false,
+  },
+  infra_evolution: {
+    resourceBelts: false,
+    resourceHubs: false,
+    itGccHubs: false,
+    educationInstitutes: false,
+    flowResourceToIndustry: false,
+    flowTalentToCluster: false,
+    flowCapitalHq: false,
+  },
+};
+
 export function layersForLens(lens: LensPreset): LayerState {
-  switch (lens) {
-    case "resources":
-      return {
-        resourceBelts: true,
-        tourismCircuits: false,
-        ...TOURISM_SUB_ALL,
-        resourceHubs: true,
-        industryClusters: true,
-        itGccHubs: false,
-        educationInstitutes: false,
-        cityGateways: true,
-        flowResourceToIndustry: true,
-        flowGoodsToGateway: true,
-        flowTalentToCluster: false,
-        flowCapitalHq: false,
-        corridorsRailFoundation: true,
-        corridorsExpresswaysDfc: false,
-        corridorsPipeline2030: false,
-        rivers: true,
-      };
-    case "industry_freight":
-      return {
-        resourceBelts: false,
-        tourismCircuits: false,
-        ...TOURISM_SUB_ALL,
-        resourceHubs: true,
-        industryClusters: true,
-        itGccHubs: true,
-        educationInstitutes: false,
-        cityGateways: true,
-        flowResourceToIndustry: true,
-        flowGoodsToGateway: true,
-        flowTalentToCluster: false,
-        flowCapitalHq: true,
-        corridorsRailFoundation: false,
-        corridorsExpresswaysDfc: true,
-        corridorsPipeline2030: true,
-        rivers: false,
-      };
-    case "education_talent":
-      return {
-        resourceBelts: false,
-        tourismCircuits: false,
-        ...TOURISM_SUB_ALL,
-        resourceHubs: false,
-        industryClusters: true,
-        itGccHubs: true,
-        educationInstitutes: true,
-        cityGateways: true,
-        flowResourceToIndustry: false,
-        flowGoodsToGateway: false,
-        flowTalentToCluster: true,
-        flowCapitalHq: true,
-        corridorsRailFoundation: false,
-        corridorsExpresswaysDfc: false,
-        corridorsPipeline2030: false,
-        rivers: false,
-      };
-    case "skills":
-      return {
-        resourceBelts: false,
-        tourismCircuits: false,
-        ...TOURISM_SUB_ALL,
-        resourceHubs: false,
-        industryClusters: true,
-        itGccHubs: false,
-        educationInstitutes: true,
-        cityGateways: true,
-        flowResourceToIndustry: false,
-        flowGoodsToGateway: false,
-        flowTalentToCluster: true,
-        flowCapitalHq: false,
-        corridorsRailFoundation: false,
-        corridorsExpresswaysDfc: false,
-        corridorsPipeline2030: false,
-        rivers: false,
-      };
-    case "tourism":
-      return {
-        resourceBelts: false,
-        tourismCircuits: true,
-        ...TOURISM_SUB_ALL,
-        resourceHubs: false,
-        industryClusters: false,
-        itGccHubs: false,
-        educationInstitutes: false,
-        cityGateways: true,
-        flowResourceToIndustry: false,
-        flowGoodsToGateway: false,
-        flowTalentToCluster: false,
-        flowCapitalHq: false,
-        corridorsRailFoundation: false,
-        corridorsExpresswaysDfc: false,
-        corridorsPipeline2030: false,
-        rivers: true,
-      };
-    case "tourism_skills":
-      return {
-        resourceBelts: false,
-        tourismCircuits: true,
-        ...TOURISM_SUB_ALL,
-        resourceHubs: false,
-        industryClusters: true,
-        itGccHubs: false,
-        educationInstitutes: true,
-        cityGateways: true,
-        flowResourceToIndustry: false,
-        flowGoodsToGateway: false,
-        flowTalentToCluster: true,
-        flowCapitalHq: false,
-        corridorsRailFoundation: false,
-        corridorsExpresswaysDfc: false,
-        corridorsPipeline2030: false,
-        rivers: true,
-      };
-    case "infra_evolution":
-      return {
-        resourceBelts: false,
-        tourismCircuits: false,
-        ...TOURISM_SUB_ALL,
-        resourceHubs: false,
-        industryClusters: true,
-        itGccHubs: false,
-        educationInstitutes: false,
-        cityGateways: true,
-        flowResourceToIndustry: false,
-        flowGoodsToGateway: true,
-        flowTalentToCluster: false,
-        flowCapitalHq: false,
-        corridorsRailFoundation: true,
-        corridorsExpresswaysDfc: true,
-        corridorsPipeline2030: true,
-        rivers: true,
-      };
-    default:
-      return { ...ALL_LAYERS_ON };
-  }
+  const overrides = LENS_OVERRIDES[lens];
+  if (!overrides) return { ...ALL_LAYERS_ON };
+  return {
+    ...ALL_LAYERS_ON,
+    ...(TOURISM_SUB_ALL_LENSES.has(lens) ? TOURISM_SUB_ALL : {}),
+    ...overrides,
+  };
 }
 
 interface AtlasStore {
@@ -232,12 +194,10 @@ interface AtlasStore {
   schematicHoveredNodeId: string | null;
   compareNodeIds: string[];
   compareMatrixOpen: boolean;
-  activeBriefId: string;
   activeStoryId: string;
   activeChapterIndex: number;
   showMethodology: boolean;
   analyticsOpen: boolean;
-  spatial3DOpen: boolean;
   searchOpen: boolean;
   viewportZoom: number;
   cameraTarget: CameraTarget | null;
@@ -247,7 +207,6 @@ interface AtlasStore {
   toggleTheme: () => void;
   setBasemapMode: (mode: BasemapMode) => void;
   setPerspective: (perspective: Perspective) => void;
-  openBrief: (briefId: string) => void;
   setLens: (lens: LensPreset) => void;
   setSectorFilter: (sector: SectorGroup) => void;
   setEduSubFilter: (filter: EduSubFilter) => void;
@@ -276,7 +235,6 @@ interface AtlasStore {
   setStoryChapter: (storyId: string, chapterIndex: number) => void;
   setShowMethodology: (show: boolean) => void;
   setAnalyticsOpen: (open: boolean) => void;
-  setSpatial3DOpen: (open: boolean) => void;
   setSearchOpen: (open: boolean) => void;
   setViewportZoom: (zoom: number) => void;
   setCamera: (camera: Omit<CameraTarget, "nonce">) => void;
@@ -295,7 +253,7 @@ export const INDIA_DEFAULT_CAMERA = {
 
 export const useAtlasStore = create<AtlasStore>((set) => ({
   theme: "light",
-  basemapMode: "terrain",
+  basemapMode: "topo",
   perspective: "atlas",
   lens: "all",
   sectorFilter: "all",
@@ -318,12 +276,11 @@ export const useAtlasStore = create<AtlasStore>((set) => ({
   schematicHoveredNodeId: null,
   compareNodeIds: [],
   compareMatrixOpen: false,
-  activeBriefId: "brief_chennai_hosur_corridor",
   activeStoryId: "story_resource_to_port",
   activeChapterIndex: 0,
   showMethodology: false,
   analyticsOpen: false,
-  spatial3DOpen: false,
+
   searchOpen: false,
   viewportZoom: INDIA_DEFAULT_CAMERA.zoom,
   cameraTarget: null,
@@ -352,14 +309,6 @@ export const useAtlasStore = create<AtlasStore>((set) => ({
       perspective,
       selected: perspective === "atlas" ? s.selected : null,
     })),
-
-  openBrief: (briefId) =>
-    set({
-      perspective: "briefs",
-      activeBriefId: briefId,
-      selected: null,
-      compareMatrixOpen: false,
-    }),
 
   setLens: (lens) =>
     set((s) => ({
@@ -422,7 +371,7 @@ export const useAtlasStore = create<AtlasStore>((set) => ({
       eduSubFilter: "all",
       tourismSubFilter: "all",
       stateShading: "standard",
-      basemapMode: "terrain",
+      basemapMode: "topo",
       showAllTiers: false,
       flowScope: "selected",
       flowDomain: "all",
@@ -455,7 +404,6 @@ export const useAtlasStore = create<AtlasStore>((set) => ({
 
   setShowMethodology: (showMethodology) => set({ showMethodology }),
   setAnalyticsOpen: (analyticsOpen) => set({ analyticsOpen }),
-  setSpatial3DOpen: (spatial3DOpen) => set({ spatial3DOpen }),
   setSearchOpen: (searchOpen) => set({ searchOpen }),
   setViewportZoom: (viewportZoom) => set({ viewportZoom }),
   setCamera: (camera) => set({ camera }),
@@ -482,7 +430,7 @@ export const useAtlasStore = create<AtlasStore>((set) => ({
     }
     set({
       theme: "light",
-      basemapMode: "terrain",
+      basemapMode: "topo",
       perspective: "atlas",
       lens: "all",
       sectorFilter: "all",
@@ -505,12 +453,11 @@ export const useAtlasStore = create<AtlasStore>((set) => ({
       schematicHoveredNodeId: null,
       compareNodeIds: [],
       compareMatrixOpen: false,
-      activeBriefId: "brief_chennai_hosur_corridor",
       activeStoryId: "story_resource_to_port",
       activeChapterIndex: 0,
       showMethodology: false,
       analyticsOpen: false,
-      spatial3DOpen: false,
+
       searchOpen: false,
       viewportZoom: INDIA_DEFAULT_CAMERA.zoom,
       camera: { ...INDIA_DEFAULT_CAMERA },

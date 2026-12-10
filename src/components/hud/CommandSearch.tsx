@@ -1,6 +1,7 @@
 import { Search, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { SEARCH_INDEX, type SearchCandidate } from "@/lib/graphIndex";
+import { searchCandidates } from "@/lib/search";
 import { useAtlasStore } from "@/lib/store";
 
 export function CommandSearch() {
@@ -8,7 +9,6 @@ export function CommandSearch() {
   const setSearchOpen = useAtlasStore((s) => s.setSearchOpen);
   const setSelected = useAtlasStore((s) => s.setSelected);
   const setPerspective = useAtlasStore((s) => s.setPerspective);
-  const openBrief = useAtlasStore((s) => s.openBrief);
   const flyTo = useAtlasStore((s) => s.flyTo);
 
   const [query, setQuery] = useState("");
@@ -16,9 +16,8 @@ export function CommandSearch() {
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   const results = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return SEARCH_INDEX.slice(0, 10);
-    return SEARCH_INDEX.filter((item) => item.keywords.includes(q)).slice(0, 12);
+    if (!query.trim()) return SEARCH_INDEX.slice(0, 10);
+    return searchCandidates(SEARCH_INDEX, query, 12).map((scored) => scored.candidate);
   }, [query]);
 
   useEffect(() => {
@@ -38,8 +37,6 @@ export function CommandSearch() {
           st.setCompareMatrixOpen(false);
         } else if (st.showMethodology) {
           st.setShowMethodology(false);
-        } else if (st.spatial3DOpen) {
-          st.setSpatial3DOpen(false);
         } else {
           st.setSelected(null);
         }
@@ -57,12 +54,6 @@ export function CommandSearch() {
   }, [searchOpen]);
 
   const handleChoose = (item: SearchCandidate) => {
-    if (item.kind === "brief") {
-      openBrief(item.id);
-      setSearchOpen(false);
-      setQuery("");
-      return;
-    }
     setPerspective("atlas");
     if (item.kind === "state") {
       setSelected({ kind: "state", id: item.id, name: item.title });
@@ -143,6 +134,12 @@ export function CommandSearch() {
               </button>
             </div>
 
+            {query.trim() && (
+              <div className="border-b border-[var(--border-hairline)] px-4 py-1.5 text-[10px] text-[var(--text-muted)]">
+                Ranked by title/keyword matches with place-name aliases (e.g. Madras = Chennai,
+                Bangalore = Bengaluru) and typo tolerance.
+              </div>
+            )}
             <div className="thin-scroll max-h-80 overflow-y-auto py-1">
               {results.length === 0 ? (
                 <div className="px-4 py-6 text-center text-xs text-[var(--text-muted)]">

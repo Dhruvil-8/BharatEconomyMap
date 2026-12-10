@@ -169,7 +169,7 @@ function sampleQuadratic(
   return pts;
 }
 
-export function getSmoothFlowPath(flow: EconomicFlow): [number, number][] {
+function getSmoothFlowPath(flow: EconomicFlow): [number, number][] {
   const cached = flowPathCache.get(flow.id);
   if (cached) return cached;
 
@@ -229,7 +229,7 @@ function getBeltColor(
   }
 }
 
-export function getFlowColor(
+function getFlowColor(
   flow: EconomicFlow,
   isDark: boolean,
   alpha: number,
@@ -309,7 +309,7 @@ export function selectVisibleFlows(ctx: FlowSelectionContext): FlowCurveItem[] {
   const focus = ctx.selected ?? ctx.hovered;
   const connected = getConnectedHighlights(focus);
   const storyIds = ctx.storyHighlightFlowIds;
-  // A brief/story explicitly opts in to its own flow set.
+  // A story explicitly opts in to its own flow set.
   const storyScopeIds = storyIds && storyIds.size > 0 ? storyIds : null;
   const selectedScopeIds =
     !storyScopeIds && ctx.flowScope === "selected" && focus && connected.flowIds.size > 0
@@ -687,6 +687,39 @@ export function buildAtlasLayers(ctx: LayerBuildContext): Layer[] {
           const code = String(feat?.properties?.code ?? "");
           const name = String(feat?.properties?.name ?? "");
           if (code) ctx.onSelect({ kind: "state", id: code, name });
+        },
+      }),
+    );
+  }
+
+  // 0C. District borders (official NWIC/GSI layer, regional zoom only)
+  if (
+    ctx.boundaries?.indiaDistricts &&
+    ctx.boundaries.indiaDistricts.features.length > 0 &&
+    ctx.viewportZoom >= 5.25
+  ) {
+    deckLayers.push(
+      new GeoJsonLayer({
+        id: "district-borders-deck",
+        data: ctx.boundaries.indiaDistricts,
+        pickable: true,
+        stroked: true,
+        filled: false,
+        lineWidthUnits: "pixels",
+        getLineColor: isDark ? [190, 200, 210, 105] : [118, 116, 108, 125],
+        getLineWidth: 0.6,
+        updateTriggers: {
+          getLineColor: [isDark],
+        },
+        onHover: (info) => {
+          const props = (
+            info.object as { properties?: { name?: string; stateName?: string } } | undefined
+          )?.properties;
+          ctx.onHover(null, {
+            x: info.x,
+            y: info.y,
+            label: props?.name ? `${props.name} district · ${props.stateName ?? ""}` : "",
+          });
         },
       }),
     );

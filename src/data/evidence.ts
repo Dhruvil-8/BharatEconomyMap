@@ -308,4 +308,40 @@ export const EVIDENCE_RECORDS: EvidenceRecord[] = [
     periodEnd: "2025",
     lastVerifiedAt: "2026-11-28",
   },
+  {
+    id: "evid_es2025_pc_nsdp",
+    title: "Per Capita NSDP time series 2016-17 to 2024-25 (Economic Survey Table 1.11A)",
+    claim:
+      "Per-capita Net State Domestic Product at current prices (2011-12 series, as on 01.08.2025) by state and year, e.g. Telangana Rs 387,623 and Karnataka Rs 380,906 in 2024-25 vs Bihar Rs 69,321; NA cells are omitted, never zero-filled.",
+    sourceIds: ["economic_survey_2025_26"],
+    methodology:
+      "Direct transcription of Economic Survey 2025-26 Statistical Appendix Table 1.11A PDF by scripts/build-nsdp-series.py (pdfplumber); see NSDP_SERIES_OBSERVATIONS for row-level values.",
+    confidence: "sourced",
+    status: "observed",
+    geography: "All States & UTs, India",
+    periodStart: "2016-17",
+    periodEnd: "2024-25",
+    publishedAt: "2026",
+    lastVerifiedAt: "2026-12-10",
+    caveat:
+      "State DES estimates; latest year is an advance estimate subject to revision. 2023-24 values here supersede the older RBI Handbook round previously used for the snapshot.",
+  },
+  {
+    id: "evid_es2025_nsdp",
+    title: "NSDP time series 2016-17 to 2024-25 (Economic Survey Table 1.10A)",
+    claim:
+      "Net State Domestic Product at current prices (Rs crore, 2011-12 series, as on 01.08.2025) by state and year; NSDP is net of depreciation and is not comparable to GSDP snapshot figures without adjustment.",
+    sourceIds: ["economic_survey_2025_26"],
+    methodology:
+      "Direct transcription of Economic Survey 2025-26 Statistical Appendix Table 1.10A PDF by scripts/build-nsdp-series.py (pdfplumber); see NSDP_SERIES_OBSERVATIONS for row-level values.",
+    confidence: "sourced",
+    status: "observed",
+    geography: "All States & UTs, India",
+    periodStart: "2016-17",
+    periodEnd: "2024-25",
+    publishedAt: "2026",
+    lastVerifiedAt: "2026-12-10",
+    caveat:
+      "NSDP (net) must not be mixed with GSDP (gross) series; latest year is an advance estimate.",
+  },
 ];

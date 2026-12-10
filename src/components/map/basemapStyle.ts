@@ -6,7 +6,10 @@ import type { ThemeMode } from "@/lib/store";
  * Deduplicated MapLibre canvas style:
  * - "editorial": MapLibre handles solely the ocean/water backdrop and WebGL camera projection,
  *   while Deck.gl renders all landmasses, rivers, boundaries, resource belts, corridors, flows, and symbols.
- * - "terrain": ArcGIS World_Topo_Map raster tiles underneath translucent Deck.gl boundaries/overlays.
+ * - "topo" (default): Esri World Topo Map raster tiles — the highest-quality free topographic
+ *   basemap (contours, relief shading, labels). Free for web/mobile app use with attribution
+ *   (shown in the MapLibre attribution control); no API key, no share-alike. Esri terms still
+ *   restrict wholesale tile redistribution/offline extraction — see README credits.
  * - "satellite": ArcGIS World_Imagery raster tiles underneath translucent Deck.gl boundaries/overlays.
  */
 export function buildEditorialBasemapStyle(
@@ -26,7 +29,7 @@ export function buildEditorialBasemapStyle(
     },
   ];
 
-  if (basemapMode === "terrain") {
+  if (basemapMode === "topo") {
     sources["arcgis-terrain"] = {
       type: "raster",
       tiles: [

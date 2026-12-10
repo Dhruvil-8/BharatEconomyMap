@@ -20,8 +20,9 @@ import {
   BOUNDARY_SOURCE_CONFIG,
   type LoadedBoundaries,
   loadBoundaryFeatures,
+  loadDistrictFeatures,
 } from "@/lib/boundaryConfig";
-import { getBriefBundle, nodeById, type SelectedEntity } from "@/lib/graphIndex";
+import { nodeById, type SelectedEntity } from "@/lib/graphIndex";
 import { INDIA_DEFAULT_CAMERA, useAtlasStore } from "@/lib/store";
 
 // MapLibre v6 cannot discover its worker after Vite bundles the library.
@@ -59,6 +60,7 @@ export function AtlasCanvas() {
   const overlayRef = useRef<MapLibreOverlay | null>(null);
   const staticLayersRef = useRef<Layer[]>([]);
   const [boundaries, setBoundaries] = useState<LoadedBoundaries | null>(null);
+  const districtsRequestedRef = useRef(false);
   const [cursorTooltip, setCursorTooltip] = useState<{
     x: number;
     y: number;
@@ -89,11 +91,9 @@ export function AtlasCanvas() {
   const selected = useAtlasStore((s) => s.selected);
   const hovered = useAtlasStore((s) => s.hovered);
   const schematicHoveredNodeId = useAtlasStore((s) => s.schematicHoveredNodeId);
-  const activeBriefId = useAtlasStore((s) => s.activeBriefId);
   const activeStoryId = useAtlasStore((s) => s.activeStoryId);
   const activeChapterIndex = useAtlasStore((s) => s.activeChapterIndex);
   const cameraTarget = useAtlasStore((s) => s.cameraTarget);
-  const spatial3DOpen = useAtlasStore((s) => s.spatial3DOpen);
   const setBasemapMode = useAtlasStore((s) => s.setBasemapMode);
   const setShowAllTiers = useAtlasStore((s) => s.setShowAllTiers);
   const setSelected = useAtlasStore((s) => s.setSelected);
@@ -110,27 +110,13 @@ export function AtlasCanvas() {
   }, [perspective, activeStoryId, activeChapterIndex]);
 
   const storyHighlightSets = useMemo(() => {
-    if (perspective === "briefs") {
-      const bundle = getBriefBundle(activeBriefId);
-      if (!bundle) return null;
-      const nodeIds = new Set<string>([
-        ...bundle.brief.primaryNodeIds,
-        ...bundle.brief.gatewayNodeIds,
-        ...bundle.connectedFlows.flatMap((f) => [f.sourceId, f.targetId]),
-      ]);
-      return {
-        nodes: nodeIds,
-        flows: new Set(bundle.connectedFlows.map((f) => f.id)),
-        corridors: new Set(bundle.brief.corridorIds),
-      };
-    }
     if (!activeChapter) return null;
     return {
       nodes: new Set(activeChapter.highlightNodeIds),
       flows: new Set(activeChapter.highlightFlowIds),
       corridors: new Set(activeChapter.highlightCorridorIds),
     };
-  }, [perspective, activeBriefId, activeChapter]);
+  }, [activeChapter]);
 
   const stateLabels = useMemo<StateLabelItem[]>(() => {
     if (!boundaries) return [];
@@ -156,6 +142,24 @@ export function AtlasCanvas() {
       cancelled = true;
     };
   }, []);
+
+  // Lazy-load the 1.5 MB district layer on first arrival at regional zoom
+  // (the only zoom at which district borders render). Keeps it off the
+  // initial national-view load path entirely.
+  useEffect(() => {
+    if (!boundaries || viewportZoom < 5.25) return;
+    if (boundaries.indiaDistricts.features.length > 0 || districtsRequestedRef.current) return;
+    districtsRequestedRef.current = true;
+    let cancelled = false;
+    loadDistrictFeatures().then((fc) => {
+      if (!cancelled && fc.features.length > 0) {
+        setBoundaries((prev) => (prev ? { ...prev, indiaDistricts: fc } : prev));
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [boundaries, viewportZoom]);
 
   // Initialize MapLibre + Deck.gl MapLibreOverlay
   useEffect(() => {
@@ -446,7 +450,7 @@ export function AtlasCanvas() {
           </div>
         ))}
 
-      {perspective === "atlas" && !spatial3DOpen && (
+      {perspective === "atlas" && (
         <div className="pointer-events-none fixed top-20 left-3 z-20 hidden flex-col gap-1.5 sm:top-16 sm:left-4 md:flex">
           {/* Quick 1-click Basemap Switch */}
           <fieldset
@@ -456,7 +460,7 @@ export function AtlasCanvas() {
             {(
               [
                 ["editorial", "Map"],
-                ["terrain", "Topo"],
+                ["topo", "Topo"],
                 ["satellite", "Sat"],
               ] as const
             ).map(([mode, label]) => (

@@ -1,6 +1,19 @@
 import { EXPANDED_ECONOMIC_NODES } from "@/data/expandedNodes";
 import type { EconomicNode } from "@/lib/schemas";
 
+/**
+ * Field-level provenance boundary, applied once at export: `provenance`
+ * covers identity, location and published scale claims, while summary,
+ * whyItMatters, specializations and rankWeight are editorial synthesis.
+ * Every node therefore carries an explicit editorialNote.
+ */
+const DEFAULT_NODE_EDITORIAL_NOTE =
+  "Summary, why-it-matters, specializations and rankWeight are editorial synthesis by Bharat Economy Map; identity, location and named scale figures follow the cited sources.";
+
+function normalizeNode(node: EconomicNode): EconomicNode {
+  return { ...node, editorialNote: node.editorialNote ?? DEFAULT_NODE_EDITORIAL_NOTE };
+}
+
 const BASE_ECONOMIC_NODES: EconomicNode[] = [
   // ========================
   // RESOURCES & AGRICULTURE
@@ -2731,4 +2744,7 @@ const BASE_ECONOMIC_NODES: EconomicNode[] = [
   },
 ];
 
-export const ECONOMIC_NODES: EconomicNode[] = [...BASE_ECONOMIC_NODES, ...EXPANDED_ECONOMIC_NODES];
+export const ECONOMIC_NODES: EconomicNode[] = [
+  ...BASE_ECONOMIC_NODES,
+  ...EXPANDED_ECONOMIC_NODES,
+].map(normalizeNode);

@@ -1,11 +1,11 @@
 import type { SourceRecord } from "@/lib/schemas";
 
 export const DATASET_RELEASE = {
-  version: "2026.11-atlas-v1",
-  releasedAt: "2026-11-28",
-  lastVerifiedAt: "2026-11-28",
+  version: "2026.11-atlas-v2",
+  releasedAt: "2026-12-10",
+  lastVerifiedAt: "2026-12-10",
   scopeNote:
-    "Versioned static dataset combining published government and statutory reports with explicitly tagged modeled corridor links. Four flagship industrial & mineral corridors carry full row-by-row dated observation tables.",
+    "Versioned static dataset combining published government and statutory reports with explicitly tagged modeled corridor links. Flow magnitudes are editorial ranks unless a dated numeric observation is cited; see the Methodology quality scorecard for coverage.",
 } as const;
 
 export const SOURCES: Record<string, SourceRecord> = {
@@ -16,7 +16,22 @@ export const SOURCES: Record<string, SourceRecord> = {
     url: "https://github.com/datameet/maps",
     asOfYear: 2024,
     notes:
-      "Open community-curated boundary geometry decoupled in boundaryConfig.ts for Survey of India / BharatMaps substitution.",
+      "Legacy community-curated boundary geometry (pre-2020 codes: DN/DD split, no Ladakh). Superseded for state/district outlines by the NWIC/GSI 2025 district dataset; retained registry entry for historical datasets that cited it.",
+  },
+  nwic_gsi_districts: {
+    id: "nwic_gsi_districts",
+    title: "India District Boundaries (NWIC/GSI, Survey of India source agency)",
+    publisher:
+      "National Water Informatics Centre (NWIC), Ministry of Jal Shakti / Geological Survey of India",
+    url: "https://nwdp.nwic.gov.in/dataset/district-boundary",
+    asOfYear: 2025,
+    notes:
+      "733 district polygons (36 states/UTs) in WGS_1984_India_NSF_LCC; reprojected to lon/lat (inverse LCC) and dissolved to states by scripts/build-boundaries.ts. Per-feature src_agency is Survey of India. District count is a ~2022 vintage (newer LGD lists more districts).",
+    tableRef:
+      "NWIC CKAN dataset district-boundary, resource District NWIC GeoJSON (district_nwic_geojson.zip)",
+    accessedAt: "2026-12-10",
+    license: "Other (Open) per NWIC CKAN license_id other-open; credit NWIC/GSI requested",
+    refreshCadence: "annual",
   },
   ipa_ports: {
     id: "ipa_ports",
@@ -25,6 +40,8 @@ export const SOURCES: Record<string, SourceRecord> = {
     url: "https://ipa.nic.in/",
     asOfYear: 2025,
     notes: "Annual cargo tonnage and container TEU throughput across India's 12 major ports.",
+    accessedAt: "2026-11-28",
+    refreshCadence: "annual",
   },
   dfccil_status: {
     id: "dfccil_status",
@@ -124,6 +141,8 @@ export const SOURCES: Record<string, SourceRecord> = {
     url: "https://www.rbi.org.in/scripts/PublicationsView.aspx?id=22306",
     asOfYear: 2025,
     notes: "State GSDP shares (FY25 est.) and merchandise export share rankings.",
+    accessedAt: "2026-11-28",
+    refreshCadence: "annual",
   },
   stpi_it_exports: {
     id: "stpi_it_exports",
@@ -141,6 +160,9 @@ export const SOURCES: Record<string, SourceRecord> = {
     asOfYear: 2025,
     notes:
       "Parliamentary state matrix covering Government and Private ITIs and craftsman training seats.",
+    tableRef: "Lok Sabha Q.1348 state-wise ITI/seat matrix (as cited in dataset notes)",
+    accessedAt: "2026-11-28",
+    refreshCadence: "annual",
   },
   sfurti_msme: {
     id: "sfurti_msme",
@@ -150,6 +172,8 @@ export const SOURCES: Record<string, SourceRecord> = {
     asOfYear: 2025,
     notes:
       "Live statutory cluster list documenting 376 functional MSME clusters and 2,17,358 artisans nationwide.",
+    accessedAt: "2026-11-28",
+    refreshCadence: "quarterly",
   },
   economic_survey_2025_26: {
     id: "economic_survey_2025_26",
@@ -159,6 +183,10 @@ export const SOURCES: Record<string, SourceRecord> = {
     asOfYear: 2026,
     notes:
       "Table 1.10A & 1.11A (FY 2024-25 NSDP & Per Capita NSDP), Table 3.3 (March 2025 SCB Deposit, Credit & Credit-to-Deposit Ratio), Table 1.18 (2024-25 Top 3 Crop Producing States), and sector infographics.",
+    tableRef: "Statistical Appendix Tables 1.10A, 1.11A, 1.18 and 3.3 (FY 2024-25 / March 2025)",
+    accessedAt: "2026-11-28",
+    license: "Government of India publication; reuse with attribution",
+    refreshCadence: "annual",
   },
   ministry_tourism_india: {
     id: "ministry_tourism_india",
@@ -172,9 +200,24 @@ export const SOURCES: Record<string, SourceRecord> = {
     id: "gravity_flow_model",
     title: "Structural Flow & Talent Gravity Model (Editorial Method)",
     publisher: "Bharat Economy Map Methodology",
-    url: "https://dfccil.com/",
+    url: "https://github.com/Dhruvil-8/BharatEconomyMap",
     asOfYear: 2025,
     notes:
-      "Modeled structural arcs combining regional industry capacity, NIRF/MSDE workforce pools, and highway/rail trunks; NOT live freight telemetry.",
+      "Modeled structural arcs combining regional industry capacity, NIRF/MSDE workforce pools, and highway/rail trunks; NOT live freight telemetry. Method documented in the in-app Methodology panel and src/data/flows.ts normalization note.",
+    tableRef: "In-app Methodology panel, section 1 (Modeled) and flow magnitudeStatus fields",
+    accessedAt: "2026-11-28",
+    license: "MIT (this repository)",
+    refreshCadence: "on-release",
+  },
+  esri_world_topo_imagery: {
+    id: "esri_world_topo_imagery",
+    title: "Esri World Topo Map & World Imagery basemap tiles",
+    publisher: "Esri",
+    url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer",
+    notes:
+      "Default 'Topo' mode (World Topo Map) and 'Satellite' mode (World Imagery). Free for web/mobile app embedding with attribution (shown in the map attribution control); no API key and no share-alike. Esri terms restrict wholesale tile redistribution/offline extraction.",
+    accessedAt: "2026-12-10",
+    license: "Esri terms — attribution required; redistribution restricted",
+    refreshCadence: "on-release",
   },
 };

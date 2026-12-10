@@ -1,5 +1,38 @@
 import { EXPANDED_ECONOMIC_FLOWS } from "@/data/expandedFlows";
+import { FLOW_OBSERVATIONS } from "@/data/observations";
 import type { EconomicFlow } from "@/lib/schemas";
+
+/**
+ * Field-level honesty normalization, applied once at export so every flow
+ * carries an explicit magnitude status. The *linkage* may be sourced while
+ * its *magnitude* (weight/volumeLabel) remains modeled unless a numeric
+ * FlowObservation backs it. Flows without a method note get a default note
+ * stating exactly that — no magnitude is ever silently upgraded.
+ */
+const DEFAULT_FLOW_METHOD_NOTE =
+  "Structural linkage inferred from published facility/resource locations; weight is an editorial 1-100 rank for display scaling, not a measured shipment volume.";
+
+const flowsWithNumericObservation = new Set(
+  FLOW_OBSERVATIONS.filter((fo) => fo.value !== undefined).map((fo) => fo.economicFlowId),
+);
+
+function normalizeFlow(flow: EconomicFlow): EconomicFlow {
+  const hasNumericObservation = flowsWithNumericObservation.has(flow.id);
+  const magnitudeStatus =
+    flow.magnitudeStatus ??
+    (hasNumericObservation
+      ? (FLOW_OBSERVATIONS.find((fo) => fo.economicFlowId === flow.id && fo.value !== undefined)
+          ?.status ?? "estimated")
+      : "modeled");
+  return {
+    ...flow,
+    magnitudeStatus,
+    provenance: {
+      ...flow.provenance,
+      methodNote: flow.provenance.methodNote ?? DEFAULT_FLOW_METHOD_NOTE,
+    },
+  };
+}
 
 const BASE_ECONOMIC_FLOWS: EconomicFlow[] = [
   // ==========================================
@@ -1242,4 +1275,7 @@ const BASE_ECONOMIC_FLOWS: EconomicFlow[] = [
   },
 ];
 
-export const ECONOMIC_FLOWS: EconomicFlow[] = [...BASE_ECONOMIC_FLOWS, ...EXPANDED_ECONOMIC_FLOWS];
+export const ECONOMIC_FLOWS: EconomicFlow[] = [
+  ...BASE_ECONOMIC_FLOWS,
+  ...EXPANDED_ECONOMIC_FLOWS,
+].map(normalizeFlow);

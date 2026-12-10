@@ -4,6 +4,7 @@ import { ECONOMIC_NODES } from "@/data/nodes";
 import { DATASET_RELEASE, SOURCES } from "@/data/sources";
 import { STATE_MACRO_PROFILES, stateMacroByCode } from "@/data/stateMacroMetrics";
 import { TOURISM_SITES } from "@/data/tourism";
+import { downloadCsv, downloadJson } from "@/lib/download";
 import type { StateMacroProfile, StateShadingMode } from "@/lib/schemas";
 import { useAtlasStore } from "@/lib/store";
 
@@ -36,40 +37,7 @@ const REGIONS: Array<StateMacroProfile["region"] | "All"> = [
   "Islands",
 ];
 
-function downloadCsv(filename: string, headers: string[], rows: Array<Array<string | number>>) {
-  const escapeCell = (v: string | number) => {
-    const s = String(v);
-    if (s.includes(",") || s.includes('"') || s.includes("\n")) {
-      return `"${s.replace(/"/g, '""')}"`;
-    }
-    return s;
-  };
-  const csv = [
-    headers.map(escapeCell).join(","),
-    ...rows.map((r) => r.map(escapeCell).join(",")),
-  ].join("\n");
-  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
-}
-
-function downloadJson(filename: string, payload: unknown) {
-  const blob = new Blob([JSON.stringify(payload, null, 2)], {
-    type: "application/json;charset=utf-8;",
-  });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
-}
-
-export function NationalAnalyticsModal() {
+function NationalAnalyticsModal() {
   const setAnalyticsOpen = useAtlasStore((s) => s.setAnalyticsOpen);
   const setPerspective = useAtlasStore((s) => s.setPerspective);
   const setStateShading = useAtlasStore((s) => s.setStateShading);

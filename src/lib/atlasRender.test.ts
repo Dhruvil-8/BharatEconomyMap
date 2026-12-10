@@ -11,6 +11,7 @@ import { ALL_LAYERS_ON, layersForLens } from "@/lib/store";
 
 const MOCK_BOUNDARIES: LoadedBoundaries = {
   indiaStates: { type: "FeatureCollection", features: [] },
+  indiaDistricts: { type: "FeatureCollection", features: [] },
   regionalBackdrop: { type: "FeatureCollection", features: [] },
   stateLabels: { type: "FeatureCollection", features: [] },
   indiaOuterBorder: {
@@ -47,15 +48,17 @@ const MOCK_ATLAS: SymbolAtlasResult = {
 };
 
 describe("Editorial basemap & Deck.gl layer builders", () => {
-  it("builds deduplicated FT light and Obsidian dark MapLibre styles, plus ArcGIS Terrain & Satellite", () => {
+  it("builds deduplicated FT light and Obsidian dark MapLibre styles, plus Esri Topo & Satellite", () => {
     const light = buildEditorialBasemapStyle("light");
     const dark = buildEditorialBasemapStyle("dark");
-    const terrain = buildEditorialBasemapStyle("light", "terrain");
+    const topo = buildEditorialBasemapStyle("light", "topo");
     const satellite = buildEditorialBasemapStyle("dark", "satellite");
     expect(light.glyphs).toBeUndefined();
     expect(dark.glyphs).toBeUndefined();
     expect(light.layers.map((l) => l.id)).toEqual(["ocean-background"]);
-    expect(terrain.layers.map((l) => l.id)).toEqual(["ocean-background", "arcgis-terrain-layer"]);
+    expect(topo.layers.map((l) => l.id)).toEqual(["ocean-background", "arcgis-terrain-layer"]);
+    const topoSource = topo.sources["arcgis-terrain"] as { tiles?: string[] };
+    expect(topoSource.tiles?.[0]).toContain("World_Topo_Map");
     expect(satellite.layers.map((l) => l.id)).toEqual([
       "ocean-background",
       "arcgis-satellite-layer",

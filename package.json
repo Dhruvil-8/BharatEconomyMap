@@ -10,21 +10,21 @@
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
     "test": "bun test",
-    "validate-data": "bun run scripts/validate-data.ts"
+    "validate-data": "bun run scripts/validate-data.ts",
+    "check-links": "bun run scripts/check-source-links.ts",
+    "build-boundaries": "bun run scripts/build-boundaries.ts",
+    "assign-districts": "bun run scripts/assign-node-districts.ts"
   },
   "dependencies": {
     "@deck.gl/core": "^9.4.2",
     "@deck.gl/extensions": "^9.4.2",
     "@deck.gl/layers": "^9.4.2",
     "@deck.gl/maplibre": "^9.4.2",
-    "@types/three": "^0.187.0",
     "framer-motion": "^14.14.0",
     "lucide-react": "^1.83.0",
     "maplibre-gl": "^6.20.0",
-    "pmtiles": "^4.5.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "three": "^0.187.0",
     "topojson-client": "^3.1.0",
     "zod": "^4.6.7",
     "zustand": "^5.1.0"
@@ -32,6 +32,7 @@
   "devDependencies": {
     "@biomejs/biome": "^2.6.9",
     "@tailwindcss/vite": "^4.3.5",
+    "@types/geojson": "^7946.0.16",
     "@types/node": "^22.15.0",
     "@types/react": "^19.1.2",
     "@types/react-dom": "^19.1.2",

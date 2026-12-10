@@ -1,5 +1,5 @@
 import { STATE_PROFILES } from "@/data/states";
-import { beltById, briefById, corridorById, nodeById, tourismById } from "@/lib/graphIndex";
+import { beltById, corridorById, nodeById, tourismById } from "@/lib/graphIndex";
 import type {
   BasemapMode,
   EduSubFilter,
@@ -62,7 +62,7 @@ const VALID_SECTORS = new Set<SectorGroup>([
   "agri_plantations",
 ]);
 
-const VALID_BASEMAPS = new Set<BasemapMode>(["editorial", "terrain", "satellite"]);
+const VALID_BASEMAPS = new Set<BasemapMode>(["editorial", "topo", "satellite"]);
 const VALID_EDU_FILTERS = new Set<EduSubFilter>([
   "all",
   "iit",
@@ -92,17 +92,18 @@ export function hydrateStateFromUrl() {
     store.setTheme(theme as ThemeMode);
   }
 
+  // Legacy ?view=briefs / ?brief= links from the removed Briefs feature
+  // intentionally fall through to the default Atlas perspective.
   const perspective = params.get("view");
-  if (perspective === "atlas" || perspective === "briefs" || perspective === "stories") {
+  if (perspective === "atlas" || perspective === "stories") {
     store.setPerspective(perspective as Perspective);
   }
 
-  const briefId = params.get("brief") ?? params.get("briefId");
-  if (briefId && briefById.has(briefId)) {
-    store.openBrief(briefId);
-  }
-
-  const basemap = params.get("basemap") as BasemapMode | null;
+  // Legacy ?basemap=terrain / ?basemap=relief links map to the topo mode.
+  const rawBasemap = params.get("basemap");
+  const basemap = (
+    rawBasemap === "terrain" || rawBasemap === "relief" ? "topo" : rawBasemap
+  ) as BasemapMode | null;
   if (basemap && VALID_BASEMAPS.has(basemap)) {
     store.setBasemapMode(basemap);
   }
@@ -124,10 +125,6 @@ export function hydrateStateFromUrl() {
 
   if (params.get("tiers") === "all") {
     store.setShowAllTiers(true);
-  }
-
-  if (params.get("3d") === "1") {
-    store.setSpatial3DOpen(true);
   }
 
   if (params.get("research") === "1") {
@@ -239,12 +236,11 @@ export function syncUrlFromState() {
   const params = new URLSearchParams();
   params.set("view", s.perspective);
   if (s.lens !== "all") params.set("lens", s.lens);
-  if (s.basemapMode !== "terrain") params.set("basemap", s.basemapMode);
+  if (s.basemapMode !== "topo") params.set("basemap", s.basemapMode);
   if (s.sectorFilter !== "all") params.set("sector", s.sectorFilter);
   if (s.eduSubFilter !== "all") params.set("edu", s.eduSubFilter);
   if (s.tourismSubFilter !== "all") params.set("tour", s.tourismSubFilter);
   if (s.showAllTiers) params.set("tiers", "all");
-  if (s.spatial3DOpen) params.set("3d", "1");
   if (s.researchOpen) params.set("research", "1");
   if (s.stateShading !== "standard") params.set("shading", s.stateShading);
   if (s.flowMode !== "static") params.set("flows", s.flowMode);
@@ -277,9 +273,6 @@ export function syncUrlFromState() {
   if (s.perspective === "stories") {
     params.set("story", s.activeStoryId);
     params.set("ch", String(s.activeChapterIndex));
-  }
-  if (s.perspective === "briefs") {
-    params.set("brief", s.activeBriefId);
   }
   if (s.selected) {
     params.set("sel", `${s.selected.kind}:${s.selected.id}`);

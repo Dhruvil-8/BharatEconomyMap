@@ -1,5 +1,5 @@
 import { Clock, Compass, Layers, RotateCcw, Search, SlidersHorizontal, X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import { matchesEduSubFilter, matchesTourismFilters } from "@/components/map/layerBuilders";
 import { INFRA_CORRIDORS } from "@/data/corridors";
 import { ECONOMIC_NODES } from "@/data/nodes";
@@ -114,7 +114,7 @@ type DirectoryTab = "states" | "industry" | "education" | "gateways" | "tourism"
 
 const BASEMAP_OPTIONS: Array<{ id: BasemapMode; label: string }> = [
   { id: "editorial", label: "Editorial" },
-  { id: "terrain", label: "Terrain (Topo)" },
+  { id: "topo", label: "Topo" },
   { id: "satellite", label: "Satellite" },
 ];
 
@@ -163,7 +163,7 @@ const FLOW_DOMAINS: Array<{ id: FlowDomainFilter; label: string }> = [
   { id: "capital_hq_link", label: "Capital" },
 ];
 
-export function BottomDockCapsule() {
+function BottomDockCapsuleImpl() {
   const perspective = useAtlasStore((s) => s.perspective);
   const theme = useAtlasStore((s) => s.theme);
   const lens = useAtlasStore((s) => s.lens);
@@ -324,7 +324,7 @@ export function BottomDockCapsule() {
               onClick={() => setBasemapMode("editorial")}
               className="inline-flex items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2 py-0.5 font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
             >
-              <span>Basemap: {basemapMode === "terrain" ? "Terrain" : "Satellite"}</span>
+              <span>Basemap: {basemapMode === "topo" ? "Topo" : "Satellite"}</span>
               <X className="h-2.5 w-2.5 text-[var(--text-muted)]" />
             </button>
           )}
@@ -1190,3 +1190,5 @@ export function BottomDockCapsule() {
     </div>
   );
 }
+
+export const BottomDockCapsule = memo(BottomDockCapsuleImpl);

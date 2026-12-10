@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect } from "react";
+import CompareMatrixModal from "@/components/compare/CompareMatrixModal";
 import { BottomDockCapsule } from "@/components/hud/BottomDockCapsule";
 import { CompareTray } from "@/components/hud/CompareTray";
 import { TopCommandPill } from "@/components/hud/TopCommandPill";
@@ -9,12 +10,9 @@ import { hydrateStateFromUrl, syncUrlFromState } from "@/lib/urlState";
 
 const DossierDrawer = lazy(() => import("@/components/dossier/DossierDrawer"));
 const StoryEngine = lazy(() => import("@/components/stories/StoryEngine"));
-const CorridorBrief = lazy(() => import("@/components/briefs/CorridorBrief"));
-const CompareMatrixModal = lazy(() => import("@/components/briefs/CompareMatrixModal"));
 const MethodologyModal = lazy(() => import("@/components/hud/MethodologyModal"));
 const NationalAnalyticsModal = lazy(() => import("@/components/analytics/NationalAnalyticsModal"));
 const ResearchModal = lazy(() => import("@/components/analytics/ResearchModal"));
-const IndiaSpatial3D = lazy(() => import("@/components/spatial3d/IndiaSpatial3D"));
 
 export function App() {
   const perspective = useAtlasStore((s) => s.perspective);
@@ -32,7 +30,6 @@ export function App() {
   const flowScope = useAtlasStore((s) => s.flowScope);
   const flowDomain = useAtlasStore((s) => s.flowDomain);
   const flowTopN = useAtlasStore((s) => s.flowTopN);
-  const activeBriefId = useAtlasStore((s) => s.activeBriefId);
   const activeStoryId = useAtlasStore((s) => s.activeStoryId);
   const activeChapterIndex = useAtlasStore((s) => s.activeChapterIndex);
   const selected = useAtlasStore((s) => s.selected);
@@ -40,7 +37,6 @@ export function App() {
   const analyticsOpen = useAtlasStore((s) => s.analyticsOpen);
   const researchOpen = useAtlasStore((s) => s.researchOpen);
   const camera = useAtlasStore((s) => s.camera);
-  const spatial3DOpen = useAtlasStore((s) => s.spatial3DOpen);
   const compareMatrixOpen = useAtlasStore((s) => s.compareMatrixOpen);
 
   useEffect(() => {
@@ -57,7 +53,6 @@ export function App() {
     eduSubFilter,
     tourismSubFilter,
     showAllTiers,
-    spatial3DOpen,
     stateShading,
     theme,
     timelineEnabled,
@@ -68,7 +63,6 @@ export function App() {
     flowTopN,
     researchOpen,
     camera,
-    activeBriefId,
     activeStoryId,
     activeChapterIndex,
     selected,
@@ -85,15 +79,12 @@ export function App() {
 
       <Suspense fallback={null}>
         {selected && perspective === "atlas" && <DossierDrawer />}
-        {perspective === "briefs" && <CorridorBrief />}
         {perspective === "stories" && <StoryEngine />}
         {compareMatrixOpen && <CompareMatrixModal />}
         {analyticsOpen && <NationalAnalyticsModal />}
         {researchOpen && <ResearchModal />}
-        {spatial3DOpen && perspective === "atlas" && <IndiaSpatial3D />}
         {showMethodology && <MethodologyModal />}
       </Suspense>
     </main>
   );
 }
-export default App;

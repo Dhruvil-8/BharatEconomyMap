@@ -17,7 +17,7 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
-          if (id.includes("maplibre-gl") || id.includes("pmtiles")) return "map-vendor";
+          if (id.includes("maplibre-gl")) return "map-vendor";
           if (id.includes("@deck.gl") || id.includes("@luma.gl")) return "deck-vendor";
           if (
             id.includes("framer-motion") ||

@@ -1,8 +1,6 @@
 import {
   BookOpen,
-  Box,
   Check,
-  FileText,
   FlaskConical,
   GitCompare,
   Info,
@@ -12,16 +10,15 @@ import {
   Sun,
   Table2,
 } from "lucide-react";
-import { useState } from "react";
+import { memo, useState } from "react";
 import { CommandSearch } from "@/components/hud/CommandSearch";
 import { useAtlasStore } from "@/lib/store";
 import { syncUrlFromState } from "@/lib/urlState";
 
-export function TopCommandPill() {
+function TopCommandPillImpl() {
   const perspective = useAtlasStore((s) => s.perspective);
   const theme = useAtlasStore((s) => s.theme);
   const compareNodeIds = useAtlasStore((s) => s.compareNodeIds);
-  const spatial3DOpen = useAtlasStore((s) => s.spatial3DOpen);
 
   const setPerspective = useAtlasStore((s) => s.setPerspective);
   const setCompareMatrixOpen = useAtlasStore((s) => s.setCompareMatrixOpen);
@@ -29,7 +26,6 @@ export function TopCommandPill() {
   const setShowMethodology = useAtlasStore((s) => s.setShowMethodology);
   const setAnalyticsOpen = useAtlasStore((s) => s.setAnalyticsOpen);
   const setResearchOpen = useAtlasStore((s) => s.setResearchOpen);
-  const setSpatial3DOpen = useAtlasStore((s) => s.setSpatial3DOpen);
   const resetView = useAtlasStore((s) => s.resetView);
   const resetToDefault = useAtlasStore((s) => s.resetToDefault);
 
@@ -87,20 +83,6 @@ export function TopCommandPill() {
             }`}
           >
             Map
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={perspective === "briefs"}
-            onClick={() => setPerspective("briefs")}
-            className={`flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
-              perspective === "briefs"
-                ? "bg-[var(--text-primary)] text-[var(--bg-panel-solid)]"
-                : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-            }`}
-          >
-            <FileText className="h-3 w-3" />
-            <span>Briefs</span>
           </button>
           <button
             type="button"
@@ -173,22 +155,6 @@ export function TopCommandPill() {
           </button>
           <button
             type="button"
-            onClick={() => {
-              setPerspective("atlas");
-              setSpatial3DOpen(!spatial3DOpen);
-            }}
-            className={`rounded-full p-1.5 transition-colors ${
-              spatial3DOpen
-                ? "bg-[var(--text-primary)] text-[var(--bg-panel-solid)]"
-                : "text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
-            }`}
-            aria-label="Toggle 3D spatial view"
-            title="Toggle 3D Spatial View"
-          >
-            <Box className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
             onClick={() => setShowMethodology(true)}
             className="rounded-full p-1.5 text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
             aria-label="Open sources and methodology"
@@ -211,3 +177,5 @@ export function TopCommandPill() {
     </header>
   );
 }
+
+export const TopCommandPill = memo(TopCommandPillImpl);

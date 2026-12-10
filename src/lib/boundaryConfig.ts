@@ -8,16 +8,20 @@ import type { Topology } from "topojson-specification";
  * can be substituted here without touching map or UI component logic.
  */
 export const BOUNDARY_SOURCE_CONFIG = {
-  mode: "topojson" as "topojson" | "pmtiles",
-  pmtilesUrl: "./tiles/boundaries.pmtiles",
   indiaStatesTopoUrl: "./data/india-states.topo.json",
+  indiaDistrictsTopoUrl: "./data/india-districts.topo.json",
   regionalBackdropTopoUrl: "./data/south-asia-backdrop.topo.json",
   attribution:
-    "Boundaries: DataMeet India States (decoupled layer); Regional landmass: Natural Earth",
+    "Boundaries: NWIC/GSI India districts (Survey of India source) dissolved to states; Regional landmass: Natural Earth",
 };
 
 export interface LoadedBoundaries {
   indiaStates: FeatureCollection;
+  /**
+   * District layer (NWIC/GSI, 733 districts). Loaded lazily by AtlasCanvas
+   * on first zoom >= 5.25 (its only use site); empty until then.
+   */
+  indiaDistricts: FeatureCollection;
   indiaOuterBorder: MultiLineString;
   indiaInnerBorders: MultiLineString;
   regionalBackdrop: FeatureCollection;
@@ -84,6 +88,10 @@ export async function loadBoundaryFeatures(): Promise<LoadedBoundaries> {
   const statesObj = statesTopo.objects.states;
   const backdropObj = backdropTopo.objects.neighbors;
 
+  // Districts (1.5 MB) are deferred: rail layer only renders at zoom >= 5.25,
+  // so they are fetched lazily via loadDistrictFeatures() on first need.
+  const indiaDistricts: FeatureCollection = { type: "FeatureCollection", features: [] };
+
   const indiaStates = feature(statesTopo, statesObj) as unknown as FeatureCollection;
   const meshObj = statesObj as unknown as Parameters<typeof mesh>[1];
   const indiaOuterBorder = mesh(statesTopo, meshObj, (a, b) => a === b) as MultiLineString;
@@ -108,9 +116,29 @@ export async function loadBoundaryFeatures(): Promise<LoadedBoundaries> {
 
   return {
     indiaStates,
+    indiaDistricts,
     indiaOuterBorder,
     indiaInnerBorders,
     regionalBackdrop,
     stateLabels: { type: "FeatureCollection", features: labelFeatures },
   };
+}
+
+/**
+ * Lazily fetch the district layer (1.5 MB) — called by AtlasCanvas the
+ * first time the viewport reaches regional zoom. Degrades to an empty
+ * FeatureCollection on failure so the atlas never blocks on it.
+ */
+export async function loadDistrictFeatures(): Promise<FeatureCollection> {
+  try {
+    const res = await fetch(BOUNDARY_SOURCE_CONFIG.indiaDistrictsTopoUrl);
+    if (!res.ok) return { type: "FeatureCollection", features: [] };
+    const topo = (await res.json()) as Topology;
+    const obj = topo.objects.districts;
+    if (!obj) return { type: "FeatureCollection", features: [] };
+    return feature(topo, obj) as unknown as FeatureCollection;
+  } catch (err) {
+    console.warn("District boundary layer failed to load; continuing without it.", err);
+    return { type: "FeatureCollection", features: [] };
+  }
 }

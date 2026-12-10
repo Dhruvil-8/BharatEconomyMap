@@ -536,7 +536,6 @@ export const STORIES: StoryConfig[] = [
           "flow_chennai_hosur_to_port",
         ],
         highlightCorridorIds: ["corr_cbic_southern"],
-        briefId: "brief_chennai_hosur_corridor",
         annotations: [
           {
             label: "Hosur–Sriperumbudur",
@@ -580,7 +579,6 @@ export const STORIES: StoryConfig[] = [
           "flow_sanand_to_mundra",
         ],
         highlightCorridorIds: ["corr_wdfc", "corr_mumbai_howrah_rail"],
-        briefId: "brief_eastern_minerals_steel",
         annotations: [
           {
             label: "Pune–JNPA Container Spine",

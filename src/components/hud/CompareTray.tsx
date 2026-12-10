@@ -1,8 +1,9 @@
 import { ArrowUpRight, GitCompare, X } from "lucide-react";
+import { memo } from "react";
 import { nodeById } from "@/lib/graphIndex";
 import { useAtlasStore } from "@/lib/store";
 
-export function CompareTray() {
+function CompareTrayImpl() {
   const compareNodeIds = useAtlasStore((s) => s.compareNodeIds);
   const perspective = useAtlasStore((s) => s.perspective);
   const timelineEnabled = useAtlasStore((s) => s.timelineEnabled);
@@ -80,3 +81,5 @@ export function CompareTray() {
     </div>
   );
 }
+
+export const CompareTray = memo(CompareTrayImpl);

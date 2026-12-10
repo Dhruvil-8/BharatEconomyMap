@@ -1,9 +1,10 @@
-import { statSync } from "node:fs";
-import { CORRIDOR_BRIEFS } from "../src/data/briefs";
+import { readFileSync, statSync } from "node:fs";
+import { feature } from "topojson-client";
 import { INFRA_CORRIDORS } from "../src/data/corridors";
 import { EVIDENCE_RECORDS } from "../src/data/evidence";
 import { ECONOMIC_FLOWS } from "../src/data/flows";
 import { INDICATOR_OBSERVATIONS, INDICATORS } from "../src/data/indicators";
+import { NODE_DISTRICTS } from "../src/data/nodeDistricts";
 import { ECONOMIC_NODES } from "../src/data/nodes";
 import { FLOW_OBSERVATIONS, METRIC_OBSERVATIONS } from "../src/data/observations";
 import { RESOURCE_BELTS } from "../src/data/resourceBelts";
@@ -13,8 +14,8 @@ import { STATE_MACRO_PROFILES } from "../src/data/stateMacroMetrics";
 import { STATE_PROFILES } from "../src/data/states";
 import { STORIES } from "../src/data/stories";
 import { TOURISM_SITES } from "../src/data/tourism";
+import { computeDataQualityScorecard } from "../src/lib/dataQuality";
 import {
-  CorridorBriefSchema,
   EconomicFlowSchema,
   EconomicNodeSchema,
   EvidenceRecordSchema,
@@ -29,8 +30,15 @@ import {
   StoryConfigSchema,
   TourismSiteSchema,
 } from "../src/lib/schemas";
+import {
+  assignDistrict,
+  type DistrictFeatureLike,
+  distanceToGeometryDeg,
+  prepareDistricts,
+} from "./lib/geo";
 
 const errors: string[] = [];
+const warnings: string[] = [];
 const CURRENT_RELEASE_YEAR = Number(DATASET_RELEASE.lastVerifiedAt.slice(0, 4));
 const CURRENT_RELEASE_DATE = DATASET_RELEASE.lastVerifiedAt;
 
@@ -45,6 +53,14 @@ for (const [key, src] of Object.entries(SOURCES)) {
   }
   if (src.asOfYear && src.asOfYear > CURRENT_RELEASE_YEAR) {
     errors.push(`Source "${key}" has future asOfYear ${src.asOfYear} (> ${CURRENT_RELEASE_YEAR})`);
+  }
+  if (src.asOfYear && CURRENT_RELEASE_YEAR - src.asOfYear > 3) {
+    warnings.push(
+      `Source "${key}" may be stale (asOfYear ${src.asOfYear}, release ${CURRENT_RELEASE_YEAR})`,
+    );
+  }
+  if (src.accessedAt && src.accessedAt > CURRENT_RELEASE_DATE) {
+    errors.push(`Source "${key}" accessedAt "${src.accessedAt}" is in the future`);
   }
 }
 
@@ -68,6 +84,11 @@ for (const node of ECONOMIC_NODES) {
   }
   nodeIds.add(node.id);
   checkSources(`Node "${node.id}"`, node.provenance.sourceIds);
+  if (!node.editorialNote?.trim()) {
+    errors.push(
+      `Node "${node.id}" missing editorialNote (provenance must cover sourced fields; summary/rankWeight are editorial)`,
+    );
+  }
 }
 
 // 3. Validate Corridors
@@ -89,7 +110,7 @@ for (const corr of INFRA_CORRIDORS) {
   }
 }
 
-// 4. Validate Evidence Records (before Flows, Observations, and Briefs reference them)
+// 4. Validate Evidence Records (before Flows and Observations reference them)
 const evidenceMap = new Map<string, (typeof EVIDENCE_RECORDS)[number]>();
 for (const ev of EVIDENCE_RECORDS) {
   const res = EvidenceRecordSchema.safeParse(ev);
@@ -131,6 +152,9 @@ function checkEvidenceIds(label: string, ids: string[]) {
 }
 
 // 5. Validate Flows
+const numericFlowObsByFlow = new Set(
+  FLOW_OBSERVATIONS.filter((fo) => fo.value !== undefined).map((fo) => fo.economicFlowId),
+);
 const flowIds = new Set<string>();
 for (const flow of ECONOMIC_FLOWS) {
   const res = EconomicFlowSchema.safeParse(flow);
@@ -154,6 +178,24 @@ for (const flow of ECONOMIC_FLOWS) {
   if (flow.evidenceIds) {
     checkEvidenceIds(`Flow "${flow.id}"`, flow.evidenceIds);
   }
+  if (!flow.magnitudeStatus) {
+    errors.push(`Flow "${flow.id}" missing magnitudeStatus (magnitude honesty field)`);
+  } else if (flow.magnitudeStatus === "observed" || flow.magnitudeStatus === "estimated") {
+    if (!flow.evidenceIds?.length) {
+      errors.push(
+        `Flow "${flow.id}" magnitudeStatus "${flow.magnitudeStatus}" requires evidenceIds`,
+      );
+    }
+    if (!numericFlowObsByFlow.has(flow.id)) {
+      errors.push(
+        `Flow "${flow.id}" magnitudeStatus "${flow.magnitudeStatus}" requires a numeric FlowObservation`,
+      );
+    }
+  } else if (!flow.provenance.methodNote?.trim()) {
+    errors.push(
+      `Flow "${flow.id}" with magnitudeStatus "${flow.magnitudeStatus}" requires an explicit methodNote`,
+    );
+  }
 }
 
 // 6. Validate Resource & Tourism Belts
@@ -175,42 +217,6 @@ for (const belt of RESOURCE_BELTS) {
   }
 }
 
-// 7. Validate Corridor Briefs (validate before observations so brief subjectIds resolve)
-const briefIds = new Set<string>();
-for (const brief of CORRIDOR_BRIEFS) {
-  const res = CorridorBriefSchema.safeParse(brief);
-  if (!res.success) {
-    errors.push(`CorridorBrief "${brief.id}" invalid: ${res.error.message}`);
-  }
-  if (briefIds.has(brief.id)) {
-    errors.push(`Duplicate brief id "${brief.id}"`);
-  }
-  briefIds.add(brief.id);
-  if (brief.lastVerifiedAt > CURRENT_RELEASE_DATE) {
-    errors.push(`CorridorBrief "${brief.id}" lastVerifiedAt is in the future`);
-  }
-  for (const nid of [...brief.primaryNodeIds, ...brief.gatewayNodeIds]) {
-    if (!nodeIds.has(nid)) {
-      errors.push(`CorridorBrief "${brief.id}" references missing nodeId "${nid}"`);
-    }
-  }
-  for (const cid of brief.corridorIds) {
-    if (!corridorIds.has(cid)) {
-      errors.push(`CorridorBrief "${brief.id}" references missing corridorId "${cid}"`);
-    }
-  }
-  for (const code of brief.stateCodes) {
-    if (!STATE_PROFILES[code]) {
-      errors.push(`CorridorBrief "${brief.id}" references unknown stateCode "${code}"`);
-    }
-  }
-  checkEvidenceIds(`CorridorBrief "${brief.id}"`, brief.evidenceIds);
-  checkEvidenceIds(`CorridorBrief "${brief.id}".takeaway`, brief.takeaway.evidenceIds);
-  for (const ch of [...brief.whatChanged.since2020, ...brief.whatChanged.through2030]) {
-    checkEvidenceIds(`CorridorBrief "${brief.id}" change "${ch.label}"`, [ch.evidenceId]);
-  }
-}
-
 // 8. Validate Metric & Flow Observations
 const metricObsIds = new Set<string>();
 for (const obs of METRIC_OBSERVATIONS) {
@@ -229,8 +235,6 @@ for (const obs of METRIC_OBSERVATIONS) {
     errors.push(`MetricObservation "${obs.id}" unknown corridor "${obs.subjectId}"`);
   } else if (obs.subjectType === "state" && !STATE_PROFILES[obs.subjectId]) {
     errors.push(`MetricObservation "${obs.id}" unknown state "${obs.subjectId}"`);
-  } else if (obs.subjectType === "brief" && !briefIds.has(obs.subjectId)) {
-    errors.push(`MetricObservation "${obs.id}" unknown brief "${obs.subjectId}"`);
   }
   if (obs.status === "observed" || obs.status === "estimated") {
     if (!Number.isFinite(obs.value) || !obs.unit.trim() || !obs.period.trim()) {
@@ -286,9 +290,6 @@ for (const story of STORIES) {
   }
   for (const ch of story.chapters) {
     checkSources(`Story "${story.id}/${ch.id}"`, ch.sourceIds);
-    if (ch.briefId && !briefIds.has(ch.briefId)) {
-      errors.push(`Story "${story.id}/${ch.id}" references unknown briefId "${ch.briefId}"`);
-    }
     for (const nid of ch.highlightNodeIds) {
       if (!nodeIds.has(nid)) {
         errors.push(`Story "${story.id}/${ch.id}" references missing nodeId "${nid}"`);
@@ -365,7 +366,13 @@ for (const indicator of INDICATORS) {
   checkSources(`Indicator "${indicator.id}"`, [indicator.sourceId]);
   if (indicator.id.length === 0) errors.push("Indicator ids must not be empty");
 }
+const indicatorObsKeys = new Set<string>();
 for (const observation of INDICATOR_OBSERVATIONS) {
+  const obsKey = `${observation.geographyId}/${observation.metricId}/${observation.year}`;
+  if (indicatorObsKeys.has(obsKey)) {
+    errors.push(`Duplicate IndicatorObservation key "${obsKey}"`);
+  }
+  indicatorObsKeys.add(obsKey);
   if (!metricIds.has(observation.metricId)) {
     errors.push(`IndicatorObservation references unknown metric "${observation.metricId}"`);
   }
@@ -384,10 +391,146 @@ for (const observation of INDICATOR_OBSERVATIONS) {
   }
 }
 
+// 10f. Spatial & graph integrity: containment, duplicates, orphans
+{
+  const topoJson = JSON.parse(readFileSync("public/data/india-states.topo.json", "utf8")) as {
+    objects: Record<string, unknown>;
+  };
+  const collection = feature(
+    topoJson as never,
+    Object.values(topoJson.objects)[0] as never,
+  ) as unknown as {
+    features: Array<{
+      properties: { code?: string };
+      geometry: { type: string; coordinates: unknown };
+    }>;
+  };
+  const geometryByCode = new Map(
+    collection.features.map((f) => [f.properties.code ?? "", f.geometry]),
+  );
+  // NWIC dissolved states include Ladakh; the JK fallback is defensive only.
+  const CONTAINMENT_TOLERANCE_DEG = 0.15;
+
+  const seenCoordinates = new Map<string, string>();
+  for (const node of ECONOMIC_NODES) {
+    const coordKey = `${node.lat},${node.lng}`;
+    const previous = seenCoordinates.get(coordKey);
+    if (previous) {
+      errors.push(`Nodes "${previous}" and "${node.id}" share exact coordinates ${coordKey}`);
+    }
+    seenCoordinates.set(coordKey, node.id);
+
+    const geometry = geometryByCode.get(node.stateCode) ?? geometryByCode.get("JK");
+    if (!geometry) {
+      warnings.push(`Node "${node.id}" stateCode "${node.stateCode}" has no boundary geometry`);
+      continue;
+    }
+    const distance = distanceToGeometryDeg(node.lng, node.lat, geometry);
+    if (distance > CONTAINMENT_TOLERANCE_DEG) {
+      errors.push(
+        `Node "${node.id}" (${node.stateCode}) lies ~${Math.round(distance * 111)} km outside its claimed state boundary (> ${Math.round(CONTAINMENT_TOLERANCE_DEG * 111)} km tolerance)`,
+      );
+    } else if (distance > 0) {
+      warnings.push(
+        `Node "${node.id}" (${node.stateCode}) is ~${Math.round(distance * 111)} km outside the generalized state boundary (coastal/enclave tolerance)`,
+      );
+    }
+  }
+
+  for (let i = 0; i < ECONOMIC_NODES.length; i++) {
+    for (let j = i + 1; j < ECONOMIC_NODES.length; j++) {
+      const a = ECONOMIC_NODES[i];
+      const b = ECONOMIC_NODES[j];
+      if (Math.hypot(a.lat - b.lat, a.lng - b.lng) < 0.02) {
+        warnings.push(
+          `Near-duplicate coordinates (<2 km): "${a.id}" ~ "${b.id}" (verify intentional co-location)`,
+        );
+      }
+    }
+  }
+
+  const degreeByNode = new Map<string, number>(ECONOMIC_NODES.map((n) => [n.id, 0]));
+  for (const flow of ECONOMIC_FLOWS) {
+    degreeByNode.set(flow.sourceId, (degreeByNode.get(flow.sourceId) ?? 0) + 1);
+    degreeByNode.set(flow.targetId, (degreeByNode.get(flow.targetId) ?? 0) + 1);
+  }
+  for (const node of ECONOMIC_NODES) {
+    if ((degreeByNode.get(node.id) ?? 0) === 0) {
+      errors.push(`Node "${node.id}" is an orphan (no flows reference it)`);
+    }
+  }
+
+  // District layer integrity (NWIC/GSI 733 districts, build-boundaries.ts)
+  const districtsTopo = JSON.parse(
+    readFileSync("public/data/india-districts.topo.json", "utf8"),
+  ) as {
+    objects: Record<string, unknown>;
+  };
+  const districtsCollection = feature(
+    districtsTopo as never,
+    Object.values(districtsTopo.objects)[0] as never,
+  ) as unknown as {
+    features: Array<{
+      properties: { name: string; stateCode: string; stateName: string };
+      geometry: { type: string; coordinates: unknown };
+    }>;
+  };
+  const districtCount = districtsCollection.features.length;
+  if (districtCount < 700 || districtCount > 800) {
+    errors.push(
+      `District layer has unexpected feature count ${districtCount} (expected ~733 NWIC districts)`,
+    );
+  }
+  const districtStateCodes = new Set(
+    districtsCollection.features.map((f) => f.properties.stateCode ?? ""),
+  );
+  for (const code of Object.keys(STATE_PROFILES)) {
+    if (!districtStateCodes.has(code)) {
+      errors.push(`District layer missing stateCode "${code}"`);
+    }
+  }
+
+  // Node -> district assignment must match the shipped NWIC geometry.
+  // Re-derive it here; regenerate src/data/nodeDistricts.ts on drift via
+  // bun run scripts/assign-node-districts.ts.
+  const preparedDistricts = prepareDistricts(
+    districtsCollection.features as unknown as DistrictFeatureLike[],
+  );
+  for (const node of ECONOMIC_NODES) {
+    const stored = NODE_DISTRICTS[node.id];
+    if (!stored) {
+      errors.push(
+        `Node "${node.id}" missing NWIC district assignment (run scripts/assign-node-districts.ts)`,
+      );
+      continue;
+    }
+    const assigned = assignDistrict(node.lng, node.lat, preparedDistricts);
+    if (!assigned) {
+      errors.push(`Node "${node.id}" has no NWIC district within tolerance`);
+      continue;
+    }
+    if (
+      assigned.district.properties.name !== stored.district ||
+      assigned.district.properties.stateCode !== stored.stateCode ||
+      assigned.approximate !== stored.approximate
+    ) {
+      errors.push(
+        `Node "${node.id}" district assignment stale: stored ${stored.district}/${stored.stateCode}/approx=${stored.approximate}, re-derived ${assigned.district.properties.name}/${assigned.district.properties.stateCode}/approx=${assigned.approximate}`,
+      );
+    }
+    if (assigned.district.properties.stateCode !== node.stateCode) {
+      errors.push(
+        `Node "${node.id}" claimed state ${node.stateCode} but sits in district ${assigned.district.properties.name} (${assigned.district.properties.stateCode})`,
+      );
+    }
+  }
+}
+
 // 11. Enforce geometry size budget (< 2 MB per file)
 const MAX_BYTES = 2 * 1024 * 1024;
 for (const geoPath of [
   "public/data/india-states.topo.json",
+  "public/data/india-districts.topo.json",
   "public/data/south-asia-backdrop.topo.json",
 ]) {
   const bytes = statSync(geoPath).size;
@@ -401,6 +544,16 @@ if (errors.length > 0) {
   process.exit(1);
 }
 
+const scorecard = computeDataQualityScorecard();
 console.log(
-  `Validation passed (${DATASET_RELEASE.version}): ${ECONOMIC_NODES.length} nodes, ${ECONOMIC_FLOWS.length} flows, ${INFRA_CORRIDORS.length} corridors, ${RESOURCE_BELTS.length} resource/tourism belts, ${Object.keys(STATE_PROFILES).length} state profiles, ${MAJOR_RIVERS.length} rivers, ${STORIES.length} stories, ${Object.keys(SOURCES).length} sources, ${EVIDENCE_RECORDS.length} evidence records, ${METRIC_OBSERVATIONS.length} metrics, ${FLOW_OBSERVATIONS.length} flow observations, ${CORRIDOR_BRIEFS.length} corridor briefs.`,
+  `Validation passed (${DATASET_RELEASE.version}): ${ECONOMIC_NODES.length} nodes, ${ECONOMIC_FLOWS.length} flows, ${INFRA_CORRIDORS.length} corridors, ${RESOURCE_BELTS.length} resource/tourism belts, ${Object.keys(STATE_PROFILES).length} state profiles, ${MAJOR_RIVERS.length} rivers, ${STORIES.length} stories, ${Object.keys(SOURCES).length} sources, ${EVIDENCE_RECORDS.length} evidence records, ${METRIC_OBSERVATIONS.length} metrics, ${FLOW_OBSERVATIONS.length} flow observations.`,
 );
+console.log(
+  `Quality scorecard: flowsWithEvidence=${scorecard.flowsWithEvidenceIds}/${scorecard.totalFlows} (${scorecard.flowsWithEvidencePct}%), magnitude modeled=${scorecard.flowsByMagnitude.modeled} observed=${scorecard.flowsByMagnitude.observed} estimated=${scorecard.flowsByMagnitude.estimated}, sourcedFlowsWithoutEvidence=${scorecard.sourcedFlowsWithoutEvidence}, sourcesWithTableRef=${scorecard.sourcesWithTableRef}/${scorecard.sourcesTotal}, indicatorYears=[${scorecard.indicatorYears.join(", ")}], stateNodeCoverage=${scorecard.statesWithNodes}/${scorecard.statesListed} (min ${scorecard.minNodesPerState}, max ${scorecard.maxNodesPerState}).`,
+);
+if (warnings.length > 0) {
+  const shown = warnings.slice(0, 40);
+  console.warn(
+    `Warnings (${warnings.length}):\n${shown.map((w) => ` - ${w}`).join("\n")}${warnings.length > shown.length ? `\n - ...and ${warnings.length - shown.length} more` : ""}`,
+  );
+}

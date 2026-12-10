@@ -1,20 +1,12 @@
 import { z } from "zod";
 
-export const ConfidenceSchema = z.enum(["sourced", "derived", "modeled"]);
+const ConfidenceSchema = z.enum(["sourced", "derived", "modeled"]);
 export type Confidence = z.infer<typeof ConfidenceSchema>;
 
-export const MeasurementStatusSchema = z.enum(["observed", "estimated", "modeled", "editorial"]);
+const MeasurementStatusSchema = z.enum(["observed", "estimated", "modeled", "editorial"]);
 export type MeasurementStatus = z.infer<typeof MeasurementStatusSchema>;
 
-export const FlowDomainSchema = z.enum([
-  "goods",
-  "talent",
-  "capital",
-  "energy",
-  "freight",
-  "tourism",
-]);
-export type FlowDomain = z.infer<typeof FlowDomainSchema>;
+const FlowDomainSchema = z.enum(["goods", "talent", "capital", "energy", "freight", "tourism"]);
 
 export const EvidenceRecordSchema = z.object({
   id: z.string().min(1),
@@ -35,7 +27,7 @@ export type EvidenceRecord = z.infer<typeof EvidenceRecordSchema>;
 
 export const MetricObservationSchema = z.object({
   id: z.string().min(1),
-  subjectType: z.enum(["node", "corridor", "state", "brief"]),
+  subjectType: z.enum(["node", "corridor", "state"]),
   subjectId: z.string().min(1),
   metric: z.string().min(1),
   comparisonKey: z.string().min(1).optional(),
@@ -61,62 +53,9 @@ export const FlowObservationSchema = z.object({
 });
 export type FlowObservation = z.infer<typeof FlowObservationSchema>;
 
-export const BriefChangeItemSchema = z.object({
-  label: z.string().min(1),
-  detail: z.string().min(1),
-  status: z.enum(["completed", "under_construction", "planned"]),
-  period: z.string().min(1),
-  evidenceId: z.string().min(1),
-});
-export type BriefChangeItem = z.infer<typeof BriefChangeItemSchema>;
+const PillarSchema = z.enum(["resources", "industry", "education", "city_gateway"]);
 
-export const CorridorBriefSchema = z.object({
-  id: z.string().min(1),
-  title: z.string().min(1),
-  shortLabel: z.string().min(1),
-  subtitle: z.string().min(1),
-  sectorLabel: z.string().min(1),
-  primaryNodeIds: z.array(z.string().min(1)).min(1),
-  corridorIds: z.array(z.string().min(1)),
-  gatewayNodeIds: z.array(z.string().min(1)),
-  stateCodes: z.array(z.string().min(2).max(4)).min(1),
-  camera: z.object({
-    lng: z.number(),
-    lat: z.number(),
-    zoom: z.number(),
-    pitch: z.number(),
-    bearing: z.number(),
-  }),
-  takeaway: z.object({
-    conclusion: z.string().min(1),
-    counterpoint: z.string().min(1),
-    confidence: ConfidenceSchema,
-    caveat: z.string().min(1),
-    evidenceIds: z.array(z.string().min(1)).min(1),
-  }),
-  whatChanged: z.object({
-    since2020: z.array(BriefChangeItemSchema).min(1),
-    through2030: z.array(BriefChangeItemSchema).min(1),
-  }),
-  risksAndUnknowns: z
-    .array(
-      z.object({
-        title: z.string().min(1),
-        detail: z.string().min(1),
-        kind: z.enum(["constraint", "data_gap", "methodology"]),
-      }),
-    )
-    .min(1),
-  dataGaps: z.array(z.string().min(1)).min(1),
-  evidenceIds: z.array(z.string().min(1)).min(1),
-  lastVerifiedAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-});
-export type CorridorBrief = z.infer<typeof CorridorBriefSchema>;
-
-export const PillarSchema = z.enum(["resources", "industry", "education", "city_gateway"]);
-export type Pillar = z.infer<typeof PillarSchema>;
-
-export const SectorGroupSchema = z.enum([
+const SectorGroupSchema = z.enum([
   "all",
   "auto_engineering",
   "semicon_electronics",
@@ -128,7 +67,7 @@ export const SectorGroupSchema = z.enum([
 ]);
 export type SectorGroup = z.infer<typeof SectorGroupSchema>;
 
-export const NodeCategorySchema = z.enum([
+const NodeCategorySchema = z.enum([
   "crop_hub",
   "plantation_hub",
   "mineral_hub",
@@ -143,17 +82,15 @@ export const NodeCategorySchema = z.enum([
   "seaport",
   "airport",
 ]);
-export type NodeCategory = z.infer<typeof NodeCategorySchema>;
 
-export const FlowTypeSchema = z.enum([
+const FlowTypeSchema = z.enum([
   "resource_to_industry",
   "goods_to_gateway",
   "talent_to_cluster",
   "capital_hq_link",
 ]);
-export type FlowType = z.infer<typeof FlowTypeSchema>;
 
-export const InfraTypeSchema = z.enum([
+const InfraTypeSchema = z.enum([
   "rail_trunk",
   "golden_quadrilateral",
   "expressway",
@@ -161,15 +98,12 @@ export const InfraTypeSchema = z.enum([
   "industrial_corridor",
   "waterway",
 ]);
-export type InfraType = z.infer<typeof InfraTypeSchema>;
 
-export const InfraEraSchema = z.enum(["foundation", "expansion", "pipeline_2030"]);
-export type InfraEra = z.infer<typeof InfraEraSchema>;
+const InfraEraSchema = z.enum(["foundation", "expansion", "pipeline_2030"]);
 
-export const StatusSchema = z.enum(["operational", "under_construction", "planned"]);
-export type Status = z.infer<typeof StatusSchema>;
+const StatusSchema = z.enum(["operational", "under_construction", "planned"]);
 
-export const ProvenanceSchema = z.object({
+const ProvenanceSchema = z.object({
   confidence: ConfidenceSchema,
   sourceIds: z.array(z.string().min(1)).min(1),
   asOfYear: z.number().int().min(1950).max(2035).optional(),
@@ -184,13 +118,23 @@ export const SourceRecordSchema = z.object({
   url: z.string().url(),
   asOfYear: z.number().int().min(1950).max(2035).optional(),
   notes: z.string().optional(),
+  /** Document-level pinpoint, e.g. "Statistical Appendix Table 1.10A, FY 2024-25". */
+  tableRef: z.string().min(1).optional(),
+  /** ISO date this source was last verified for the current dataset release. */
+  accessedAt: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional(),
+  /** Reuse terms for the underlying document/data, e.g. "Open Government Data (GODL)". */
+  license: z.string().min(1).optional(),
+  refreshCadence: z.enum(["monthly", "quarterly", "annual", "on-release"]).optional(),
 });
 export type SourceRecord = z.infer<typeof SourceRecordSchema>;
 
-export const EduKindSchema = z.enum(["iit", "iim", "university_nit", "iti_nsti"]);
-export type EduKind = z.infer<typeof EduKindSchema>;
+const EduKindSchema = z.enum(["iit", "iim", "university_nit", "iti_nsti"]);
+type EduKind = z.infer<typeof EduKindSchema>;
 export type EduSubFilter = "all" | EduKind;
-export type BasemapMode = "editorial" | "terrain" | "satellite";
+export type BasemapMode = "editorial" | "topo" | "satellite";
 
 export const EconomicNodeSchema = z.object({
   id: z.string().min(1),
@@ -209,6 +153,12 @@ export const EconomicNodeSchema = z.object({
   zoomTier: z.union([z.literal(1), z.literal(2), z.literal(3)]),
   summary: z.string().min(1),
   whyItMatters: z.string().min(1),
+  /**
+   * Field-level provenance boundary: `provenance` covers identity, location
+   * and published scale claims; summary/specializations/rankWeight are
+   * editorial synthesis described here. Required by the data validator.
+   */
+  editorialNote: z.string().min(1).optional(),
   specializations: z.array(z.string().min(1)).min(1),
   anchorOrganizations: z.array(z.string().min(1)).optional(),
   metrics: z.object({
@@ -234,6 +184,12 @@ export const EconomicFlowSchema = z.object({
   waypoints: z.array(z.tuple([z.number(), z.number()])).optional(),
   viaCorridorId: z.string().optional(),
   evidenceIds: z.array(z.string().min(1)).optional(),
+  /**
+   * Status of the flow *magnitude* (weight/volume), kept separate from the
+   * sourced status of the linkage itself. "observed"/"estimated" requires a
+   * numeric FlowObservation; everything else is modeled/editorial.
+   */
+  magnitudeStatus: MeasurementStatusSchema.optional(),
   provenance: ProvenanceSchema,
 });
 export type EconomicFlow = z.infer<typeof EconomicFlowSchema>;
@@ -254,7 +210,7 @@ export const InfraCorridorSchema = z.object({
 });
 export type InfraCorridor = z.infer<typeof InfraCorridorSchema>;
 
-export const ResourceBeltTypeSchema = z.enum([
+const ResourceBeltTypeSchema = z.enum([
   "crop_grain",
   "cotton_sugar",
   "plantation_spice",
@@ -262,7 +218,6 @@ export const ResourceBeltTypeSchema = z.enum([
   "mineral_energy",
   "tourism_circuit",
 ]);
-export type ResourceBeltType = z.infer<typeof ResourceBeltTypeSchema>;
 
 export const ResourceBeltSchema = z.object({
   id: z.string().min(1),
@@ -350,7 +305,7 @@ export type FlowDomainFilter =
   | "talent_to_cluster"
   | "capital_hq_link";
 
-export type Perspective = "atlas" | "briefs" | "stories";
+export type Perspective = "atlas" | "stories";
 export type LensPreset =
   | "all"
   | "resources"
@@ -398,16 +353,15 @@ export interface LayerState {
   rivers: boolean;
 }
 
-export const StoryAnnotationSchema = z.object({
+const StoryAnnotationSchema = z.object({
   label: z.string().min(1),
   detail: z.string().min(1),
   lng: z.number(),
   lat: z.number(),
   accent: z.enum(["resources", "industry", "education", "city_gateway", "pipeline"]),
 });
-export type StoryAnnotation = z.infer<typeof StoryAnnotationSchema>;
 
-export const StoryChapterSchema = z.object({
+const StoryChapterSchema = z.object({
   id: z.string().min(1),
   eyebrow: z.string().min(1),
   title: z.string().min(1),
@@ -435,10 +389,8 @@ export const StoryChapterSchema = z.object({
   highlightNodeIds: z.array(z.string()),
   highlightFlowIds: z.array(z.string()),
   highlightCorridorIds: z.array(z.string()),
-  briefId: z.string().min(1).optional(),
   annotations: z.array(StoryAnnotationSchema),
 });
-export type StoryChapter = z.infer<typeof StoryChapterSchema>;
 
 export const StoryConfigSchema = z.object({
   id: z.string().min(1),
@@ -449,7 +401,7 @@ export const StoryConfigSchema = z.object({
 });
 export type StoryConfig = z.infer<typeof StoryConfigSchema>;
 
-export const TourismCategorySchema = z.enum([
+const TourismCategorySchema = z.enum([
   "shakti_peetha",
   "jyotirlinga",
   "char_dham",
@@ -460,7 +412,6 @@ export const TourismCategorySchema = z.enum([
   "trekking_trail",
   "wildlife_nature",
 ]);
-export type TourismCategory = z.infer<typeof TourismCategorySchema>;
 
 export const TourismSiteSchema = z.object({
   id: z.string().min(1),
@@ -500,15 +451,7 @@ export const TourismSiteSchema = z.object({
 });
 export type TourismSite = z.infer<typeof TourismSiteSchema>;
 
-export const RegionSchema = z.enum([
-  "North",
-  "West",
-  "Central",
-  "East",
-  "Northeast",
-  "South",
-  "Islands",
-]);
+const RegionSchema = z.enum(["North", "West", "Central", "East", "Northeast", "South", "Islands"]);
 
 export const StateMacroProfileSchema = z.object({
   state_name: z.string().min(1),

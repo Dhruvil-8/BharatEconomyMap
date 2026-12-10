@@ -1,6 +1,7 @@
+import { NSDP_SERIES_OBSERVATIONS } from "@/data/nsdpSeries";
 import type { FlowObservation, MetricObservation } from "@/lib/schemas";
 
-export const METRIC_OBSERVATIONS: MetricObservation[] = [
+const BASE_METRIC_OBSERVATIONS: MetricObservation[] = [
   // ========================
   // COMPARABLE MACRO, WORKFORCE & SFURTI BASELINES
   // ========================
@@ -373,8 +374,8 @@ export const METRIC_OBSERVATIONS: MetricObservation[] = [
   },
   {
     id: "obs_kamarajar_new_terminal",
-    subjectType: "brief",
-    subjectId: "brief_chennai_hosur_corridor",
+    subjectType: "node",
+    subjectId: "port_chennai_ennore",
     metric: "Sanctioned Kamarajar Container Terminal Expansion",
     value: 2.0,
     unit: "M TEUs planned capacity",
@@ -427,6 +428,12 @@ export const METRIC_OBSERVATIONS: MetricObservation[] = [
     status: "editorial",
     evidenceId: "evid_cbic_southern_pipeline",
   },
+];
+
+/** Hand-curated observations plus the generated Economic Survey NSDP series (2016-25). */
+export const METRIC_OBSERVATIONS: MetricObservation[] = [
+  ...BASE_METRIC_OBSERVATIONS,
+  ...NSDP_SERIES_OBSERVATIONS,
 ];
 
 export const FLOW_OBSERVATIONS: FlowObservation[] = [
